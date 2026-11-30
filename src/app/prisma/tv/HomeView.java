@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityNodeProvider;
 import java.time.LocalDateTime;
 
 import app.prisma.tv.core.ClockText;
+import app.prisma.tv.core.GlassClock;
 import app.prisma.tv.core.Spoken;
 import app.prisma.tv.core.Wallpaper;
 import app.prisma.tv.core.Weather;
@@ -299,15 +300,21 @@ final class HomeView extends View {
         }
         // vidro fino: sombra suave + preenchimento translúcido + contorno brilhante + arco-íris embaixo
         p.setShader(null);
-        p.setColor(dark ? 0x38A0C4FF : 0x61FFFFFF);
-        p.setShadowLayer(22 * dp, 0, 8 * dp, dark ? 0x553C82E6 : 0x2E28325A);
+        p.setColor(GlassClock.fill(dark));
+        p.setShadowLayer(22 * dp, 0, 8 * dp, GlassClock.shadow(dark));
         c.drawText(time, x, baseline, p);
         p.clearShadowLayer();
 
         clockStroke.set(p);
         clockStroke.setStyle(Paint.Style.STROKE);
+        int shine = GlassClock.shine(dark);
+        if (shine != 0) { // brilho primeiro (um pouco acima), contorno por cima: as laterais ficam com a linha escura
+            clockStroke.setStrokeWidth(Math.max(1f, 0.9f * dp));
+            clockStroke.setColor(shine);
+            c.drawText(time, x, baseline - 1.2f * dp, clockStroke);
+        }
         clockStroke.setStrokeWidth(Math.max(1f, 1.1f * dp));
-        clockStroke.setColor(dark ? 0xD9BEDCFF : 0xF2FFFFFF);
+        clockStroke.setColor(GlassClock.edge(dark));
         c.drawText(time, x, baseline, clockStroke);
 
         if (prismEdge) {

@@ -352,6 +352,6 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 
 - [ ] **Passo 1:** `NOTICE` com os textos de licença de Free My TV (MIT), Glass TV (MIT), Inter (SIL OFL 1.1) e a atribuição do Open-Meteo (CC BY 4.0).
 - [ ] **Passo 2:** prints reais (`adb shell screencap`) dos dois aparelhos: início claro, início escuro, Central de Controle, ajustes, protetor de tela.
-- [ ] **Passo 3:** `README.md` em português: o que é, fotos, requisitos (Android TV 8+), instalar, trocar Início, reverter, fonte personalizada, créditos.
+- [ ] **Passo 3:** `README.md` em português: o que é, fotos, requisitos (Android TV 8+), instalar, trocar Início, reverter, fonte personalizada, créditos. **Pedido do usuário:** trocar no README as maquetes (`docs/mockups/*.png`) pelos **prints reais do app** (`docs/fotos/*.png`); as maquetes continuam no repositório só como referência de design. Antes de publicar, conferir que os prints não mostram dados pessoais (nome do Wi-Fi, IPs, contas).
 - [ ] **Passo 4:** commit `docs: README, créditos e fotos`.
 - [ ] **Passo 5:** **não publicar.** A criação dos 2 repositórios no GitHub (nomes, conta, público ou privado) é confirmada com o usuário no fim do projeto inteiro (Fases 1–3).

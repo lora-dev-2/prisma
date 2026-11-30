@@ -63,7 +63,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 
 ---
 
-### Tarefa 1: Ferramentas, esqueleto e build que instala no Mi Stick
+### Task 1: Ferramentas, esqueleto e build que instala no Mi Stick
 
 **Arquivos:**
 - Criar: `scripts/build.ps1`, `AndroidManifest.xml`, `src/app/prisma/tv/HomeActivity.java`, `res/values/strings.xml`, `.gitignore`
@@ -79,7 +79,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 6:** `adb -s IP_DO_STICK:5555 install -r out/prisma.apk` e `adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME`. Esperado: lista contém `app.prisma.tv/.HomeActivity`. Anotar `wm density` e `wm size` dos dois aparelhos no topo deste plano.
 - [ ] **Passo 7:** commit `chore: esqueleto da Prisma e build sem Gradle`.
 
-### Tarefa 2: Testes no PC, relógio e tema
+### Task 2: Testes no PC, relógio e tema
 
 **Arquivos:**
 - Criar: `scripts/test.ps1`, `src/.../core/ClockText.java`, `core/Theme.java`, `core/ThemeRule.java`, `test/.../core/ClockTextTest.java`, `test/.../core/ThemeRuleTest.java`
@@ -110,7 +110,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 4:** `scripts/test.ps1` → esperado: `OK (8 tests)`.
 - [ ] **Passo 5:** commit `feat(core): relógio e regra de tema`.
 
-### Tarefa 3: Clima (Open-Meteo)
+### Task 3: Clima (Open-Meteo)
 
 **Arquivos:**
 - Criar: `core/Weather.java`, `core/WeatherParser.java`, `core/WeatherCodes.java`, `WeatherClient.java`, `test/.../core/WeatherParserTest.java`, `test/resources/openmeteo-bh.json` (resposta real gravada uma vez com `curl`)
@@ -139,7 +139,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 4:** `test.ps1` → passa.
 - [ ] **Passo 5:** commit `feat(core): clima Open-Meteo`.
 
-### Tarefa 4: Desfoque, fundos e vidro
+### Task 4: Desfoque, fundos e vidro
 
 **Arquivos:**
 - Criar: `core/Pixels.java`, `Wallpapers.java`, `Glass.java`, `test/.../core/PixelsTest.java`
@@ -163,7 +163,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 5:** implementar `Wallpapers` e `Glass`; em `HomeActivity` provisória, desenhar fundo claro + um retângulo de vidro; instalar no Mi Stick e tirar print (`adb shell screencap`). Esperado: vidro visível sobre as manchas, parecido com a maquete 01.
 - [ ] **Passo 6:** commit `feat: fundos Prisma e vidro sem desfoque em tempo real`.
 
-### Tarefa 5: Tela inicial (relógio, info, botões, status)
+### Task 5: Tela inicial (relógio, info, botões, status)
 
 **Arquivos:**
 - Criar: `HomeView.java`, `res/font/` (Inter subconjunto), `scripts/fonte-subset.ps1`
@@ -179,7 +179,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 4:** mesmo na TV TCL (720p). Esperado: mesma composição, nada cortado.
 - [ ] **Passo 5:** commit `feat: tela inicial com relógio de vidro`.
 
-### Tarefa 6: Dock estilo Apple TV
+### Task 6: Dock estilo Apple TV
 
 **Arquivos:**
 - Criar: `core/DockModel.java`, `Banners.java`, `test/.../core/DockModelTest.java`
@@ -206,7 +206,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 5:** implementar `Banners` e a dock no `HomeView`; instalar; navegar com `adb shell input keyevent` (DPAD_RIGHT, CENTER) e conferir por print e `dumpsys activity` que o app certo abriu.
 - [ ] **Passo 6:** commit `feat: dock de vidro com banners das marcas`.
 
-### Tarefa 7: Central de Controle, entradas e "Tela antiga"
+### Task 7: Central de Controle, entradas e "Tela antiga"
 
 **Arquivos:**
 - Criar: `core/SettingsLinks.java`, `core/InputRule.java`, `ControlPanel.java`, `test/.../core/SettingsLinksTest.java`, `test/.../core/InputRuleTest.java`
@@ -236,7 +236,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 5:** no Mi Stick e na TV, abrir cada bloco por `input keyevent` e conferir com `dumpsys activity activities | grep mResumedActivity` que abriu a tela certa. Anotar quais intents cada aparelho aceitou. Na TV, conferir que "Entradas" lista as HDMI; no Mi Stick, que o botão some.
 - [ ] **Passo 6:** commit `feat: Central de Controle, entradas e tela antiga`.
 
-### Tarefa 8: Configurações e Ajustes da Prisma
+### Task 8: Configurações e Ajustes da Prisma
 
 **Arquivos:**
 - Criar: `core/Config.java`, `core/ConfigCodec.java`, `Prefs.java`, `SettingsActivity.java`, `test/.../core/ConfigCodecTest.java`
@@ -262,7 +262,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 5:** ligar `HomeView`/dock/fundos ao `Config`. No aparelho, trocar 3 opções (estilo do relógio, fundo de noite, posição do relógio) e conferir por print que a tela inicial muda ao voltar.
 - [ ] **Passo 6:** commit `feat: Ajustes da Prisma e personalização`.
 
-### Tarefa 9: Extras (previsão, tocando agora, status, RAM)
+### Task 9: Extras (previsão, tocando agora, status, RAM)
 
 **Arquivos:**
 - Criar: `NowPlaying.java` (NotificationListenerService)
@@ -277,7 +277,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 2:** ligar o item, liberar o acesso, tocar algo no Spotify da TV e conferir por print.
 - [ ] **Passo 3:** commit `feat: previsão, tocando agora, status e memória`.
 
-### Tarefa 10: Protetor de tela
+### Task 10: Protetor de tela
 
 **Arquivos:**
 - Criar: `PrismaDream.java`, `res/xml/dream.xml`
@@ -290,7 +290,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 2:** `adb shell am start -n com.android.systemui/.Somnambulator` e print. Esperado: relógio sobre o fundo; memória da Prisma ≤ 45 MB durante o protetor.
 - [ ] **Passo 3:** commit `feat: protetor de tela personalizável`.
 
-### Tarefa 11: Botão do controle e timer (acessibilidade)
+### Task 11: Botão do controle e timer (acessibilidade)
 
 **Arquivos:**
 - Criar: `PrismaKeys.java` (AccessibilityService), `res/xml/keys.xml`
@@ -306,7 +306,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 3:** testar o botão (ex.: tecla de cor/atalho do controle → Disney+).
 - [ ] **Passo 4:** commit `feat: botão do controle e timer por acessibilidade`.
 
-### Tarefa 12: Abrir ao ligar e fonte personalizada
+### Task 12: Abrir ao ligar e fonte personalizada
 
 **Arquivos:**
 - Criar: `BootReceiver.java`, `core/FontPick.java`, `scripts/enviar-fonte.ps1`, `test/.../core/FontPickTest.java`
@@ -328,7 +328,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 5:** reiniciar a TV TCL (`adb reboot`) e conferir, depois de ligar, que a tela aberta é a Prisma (`dumpsys activity`). Repetir no Mi Stick.
 - [ ] **Passo 6:** commit `feat: abrir ao ligar e fonte personalizada`.
 
-### Tarefa 13: Instalar, trocar Início, reverter e medir
+### Task 13: Instalar, trocar Início, reverter e medir
 
 **Arquivos:**
 - Criar: `scripts/instalar.ps1`, `scripts/trocar-inicio.ps1`, `scripts/reverter.ps1`, `scripts/verificar.ps1`
@@ -345,7 +345,7 @@ Regra: tudo em `core/` compila com `javac` puro, sem `android.jar`.
 - [ ] **Passo 4:** testar `trocar-inicio.ps1 -Para Antiga` e `-Para Prisma`, e `reverter.ps1` seguido de `instalar.ps1` de novo.
 - [ ] **Passo 5:** commit `feat: scripts de instalação, troca e reversão`.
 
-### Tarefa 14: Créditos, README e fotos para os repositórios
+### Task 14: Créditos, README e fotos para os repositórios
 
 **Arquivos:**
 - Criar: `NOTICE`, `README.md`, `docs/fotos/*.png`

@@ -50,15 +50,15 @@ Precisa de um PC com Windows, o [ADB](https://developer.android.com/tools/releas
 
 ### Jeito rápido (sem montar nada)
 
-1. Baixe o **`prisma-0.1.0.apk`** na página de [versões (Releases)](https://github.com/lora-dev-2/prisma/releases/latest).
+1. Baixe o **[`prisma.apk`](https://github.com/lora-dev-2/prisma/releases/latest/download/prisma.apk)** (sempre a versão mais nova; o que mudou em cada uma está em [versões](https://github.com/lora-dev-2/prisma/releases)).
 2. Baixe este repositório em **Code → Download ZIP** e descompacte (os scripts ficam na pasta `scripts`).
 3. Na pasta descompactada, rode (troque pelo IP da sua TV e pelo caminho onde salvou o APK):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Aparelho 192.168.0.10 -Apk "$HOME\Downloads\prisma-0.1.0.apk" -Teclas
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Aparelho 192.168.0.10 -Apk "$HOME\Downloads\prisma.apk" -Teclas
 ```
 
-O script instala a Prisma, deixa ela como **Início**, liga o protetor de tela e anota o que mudou, para dar para voltar depois (veja abaixo). O IP da TV fica em Configurações → Rede.
+Para atualizar depois, é só baixar o `prisma.apk` novo e rodar o mesmo comando: seus ajustes continuam. O script instala a Prisma, deixa ela como **Início**, liga o protetor de tela e anota o que mudou, para dar para voltar depois (veja abaixo). O IP da TV fica em Configurações → Rede.
 
 ### Montando o APK você mesmo
 

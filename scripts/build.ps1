@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $sdk  = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
-$bt   = Join-Path $sdk 'build-tools\34.0.0'
+$bt   = Join-Path $sdk 'build-tools\35.0.0'
 $jar  = Join-Path $sdk 'platforms\android-34\android.jar'
 foreach ($p in $bt, $jar) { if (-not (Test-Path $p)) { throw "Falta no SDK: $p" } }
 # jar.exe e keytool.exe ficam na pasta do JDK, que nem sempre está no PATH
@@ -40,7 +40,7 @@ $sources = @(Get-ChildItem -Recurse -Filter *.java "$root\src", "$out\gen" | For
 $argfile = "$out\sources.txt"
 [IO.File]::WriteAllLines($argfile, ($sources | ForEach-Object { '"' + ($_ -replace '\\', '/') + '"' }))
 Run 'javac' @('-source', '8', '-target', '8', '-Xlint:-options', '-encoding', 'UTF-8',
-    '-bootclasspath', $jar, '-d', "$out\classes", "@$argfile")
+    '-bootclasspath', "$jar;$bt\core-lambda-stubs.jar", '-d', "$out\classes", "@$argfile")
 
 # 3) .class -> classes.dex
 Push-Location "$out\classes"; Run 'jar' @('cf', "$out\classes.jar", '.'); Pop-Location

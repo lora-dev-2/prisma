@@ -22,6 +22,19 @@ public final class ClockText {
         return b.toString();
     }
 
+    private static final String[] DAYS = { "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo" };
+    private static final String[] MONTHS = { "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+            "agosto", "setembro", "outubro", "novembro", "dezembro" };
+
+    /**
+     * "Segunda, 30 de novembro".
+     * @param dayOfWeek 1 = segunda … 7 = domingo (ISO, igual a java.time.DayOfWeek)
+     * @param month     1 = janeiro … 12 = dezembro
+     */
+    public static String dateLine(int dayOfWeek, int day, int month) {
+        return DAYS[dayOfWeek - 1] + ", " + day + " de " + MONTHS[month - 1];
+    }
+
     private static void two(StringBuilder b, int v) {
         if (v < 10) b.append('0');
         b.append(v);

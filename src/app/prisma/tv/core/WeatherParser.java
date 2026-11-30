@@ -50,8 +50,9 @@ public final class WeatherParser {
                 }
             }
             return w;
-        } catch (RuntimeException e) {
-            return null; // JSONException é RuntimeException
+        } catch (Exception e) {
+            // No Android, JSONException é checada; no org.json do PC, não. Pegar Exception cobre os dois.
+            return null;
         }
     }
 

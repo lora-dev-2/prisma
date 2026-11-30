@@ -34,7 +34,7 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 |---|---|---|
 | Para quem | A maioria das TVs | TVs e sticks bem fracos |
 | Acesso especial | Nenhum | Acesso total pelo ADB da própria TV |
-| Otimização | Pelo PC, com o [prisma-otimizador](https://github.com/2qwsad/prisma-otimizador) | Dentro da TV: desativa o que a marca instala de fábrica, limpa a memória, botão "desfazer tudo" |
+| Otimização | Pelo PC, com o [prisma-otimizador](https://github.com/lora-dev-2/prisma-otimizador) | Dentro da TV: desativa o que a marca instala de fábrica, limpa a memória, botão "desfazer tudo" |
 
 ## O que vem na Prisma
 

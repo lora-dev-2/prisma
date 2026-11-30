@@ -1,60 +1,101 @@
 # Prisma 🌈
 
 **Uma tela inicial ultra leve para Android TV, no estilo Apple.**
-Relógio gigante de vidro, dock no estilo Apple TV, Central de Controle, tema claro de dia e escuro à noite, e tudo personalizável pelo controle remoto.
+Relógio gigante de vidro, dock no estilo Apple TV, Central de Controle, tema claro de dia e escuro à noite, abertura animada ao ligar e tudo personalizável pelo controle remoto.
 
-> 🚧 **Em desenvolvimento.** Este repositório tem, por enquanto, o design, o plano de implementação e as imagens de referência. O código entra conforme for sendo feito.
+![Início, tema claro, relógio de vidro](docs/fotos/inicio-claro.png)
 
-![Início, tema claro](docs/mockups/01-inicio-claro.png)
+*Prints reais, tirados num Xiaomi Mi TV Stick (Android 9, 1 GB de RAM).*
 
 ## Por que a Prisma
 
-As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e lentas em aparelhos com pouca memória. A Prisma quer ser o contrário:
+As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e lentas em aparelhos com pouca memória. A Prisma é o contrário:
 
-- **Leve de verdade:** APK de até 1 MB e até 45 MB de memória, sem bibliotecas e sem processos em segundo plano.
-- **Bonita:** vidro fosco, tipografia grande e firme, fundos próprios no estilo Apple.
-- **Completa:** Wi-Fi, Bluetooth, som, tela, entradas HDMI e todos os ajustes direto da tela inicial, sem voltar para a tela antiga.
-- **Sua:** relógio, cores, fundos, o que aparece na tela e a disposição, tudo ajustável pelo controle.
-
-## Imagens
-
-| Início escuro (noite) | Central de Controle |
-|---|---|
-| ![Início, tema escuro](docs/mockups/02-inicio-escuro.png) | ![Central de Controle](docs/mockups/03-central-de-controle.png) |
-
-| Prisma Max (otimização) | Fontes avaliadas |
-|---|---|
-| ![Prisma Max](docs/mockups/04-prisma-max.png) | ![Fontes](docs/mockups/05-fontes.png) |
-
-*As imagens são maquetes de referência; os logos dos apps estão simplificados.*
-
-## Duas versões
-
-| | **Prisma** | **Prisma Max** |
+| Medida (Mi TV Stick) | Prisma | Meta |
 |---|---|---|
-| Para quem | A maioria das TVs | TVs e sticks bem fracos |
-| Acesso especial | Nenhum | Acesso total pelo ADB da própria TV |
-| Otimização | Pelo PC, com o [prisma-otimizador](https://github.com/lora-dev-2/prisma-otimizador) | Dentro da TV: desativa o que a marca instala de fábrica, limpa a memória, botão "desfazer tudo" |
+| Tamanho do APK | **157 KB** | até 1 MB |
+| Memória em uso | **~23–29 MB** | até 45 MB |
+| Abrir pelo botão Home | **~15–40 ms** | até 1 s |
+| Bibliotecas e processos em segundo plano | **nenhum** | nenhum |
+
+## Prints
+
+| Tema escuro, relógio sólido | Central de Controle |
+|---|---|
+| ![Início escuro](docs/fotos/inicio-escuro.png) | ![Central de Controle](docs/fotos/central-de-controle.png) |
+
+| Ajustes da Prisma | Protetor de tela |
+|---|---|
+| ![Ajustes](docs/fotos/ajustes.png) | ![Protetor de tela](docs/fotos/protetor-de-tela.png) |
+
+| Abertura: o prisma | Abertura: o círculo arco-íris revelando a tela |
+|---|---|
+| ![Abertura 1](docs/fotos/abertura-1.png) | ![Abertura 2](docs/fotos/abertura-2.png) |
 
 ## O que vem na Prisma
 
-- Relógio gigante em dois estilos: **vidro fino** com borda arco-íris, ou **sólido e grosso**.
-- Data, clima e previsão (Open-Meteo), "tocando agora", ícones de Wi-Fi e Bluetooth, memória livre. Cada item liga e desliga.
-- **Dock de vidro** com os banners das marcas, foco no estilo Apple TV e opção de esconder apps.
-- **Central de Controle** com Wi-Fi, Bluetooth, som, tela, entradas HDMI, timer, data e hora, armazenamento e "tela antiga".
-- **Tema automático** (claro de dia, escuro à noite) e fundos Prisma claro e escuro, preto, branco e azul escuro.
-- **Protetor de tela** personalizável.
-- **Botão do controle** configurável e **timer** de desligar.
-- A TV **liga direto na Prisma**, e dá para voltar para a tela antiga quando quiser.
+- **Relógio gigante** em dois estilos: vidro fino com borda arco-íris, ou sólido e grosso; tamanho, 12/24 h, segundos, à esquerda ou no centro.
+- **Data, clima e previsão** (Open-Meteo, sem chave), ícones de Wi-Fi e Bluetooth, memória livre. Cada item liga e desliga.
+- **Dock de vidro** com os banners das marcas, foco no estilo Apple TV, ordem e apps escondidos pelos ajustes.
+- **Central de Controle** com Wi-Fi, Bluetooth, som, tela, entradas HDMI (TVs), data e hora, armazenamento, todos os ajustes e **"Tela antiga"**.
+- **Tema automático** pelo nascer e pôr do sol, com fundos Prisma claro e escuro, preto, branco e azul escuro.
+- **Abertura animada** ao ligar a TV e **protetor de tela** personalizável.
+- **Botão do controle** que abre um app escolhido (serviço de acessibilidade que só lê teclas).
+- **Fonte personalizada** opcional: a Prisma usa a Inter, e você pode colocar outra fonte só no seu aparelho.
 
-## Documentos
+**Limites conhecidos do Android TV (sem acesso especial):**
+- **Timer de desligar:** o Android não deixa um app comum pôr a TV para dormir. Vai para a **Prisma Max** (com acesso total).
+- **"Tocando agora":** não funciona em aparelhos marcados como de pouca memória (como o Mi TV Stick).
 
-- [Design](docs/design.md): o que a Prisma faz e por quê.
-- [Plano da Fase 1](docs/plans/2026-11-30-prisma-fase1.md): passo a passo da construção.
+## Instalar
+
+Precisa de um PC com Windows, o [ADB](https://developer.android.com/tools/releases/platform-tools) e a **depuração** ligada na TV (Opções do desenvolvedor).
+
+```powershell
+# 1. montar o APK (JDK 17+ e Android SDK: build-tools 35, platform 34)
+powershell -File scripts\build.ps1
+
+# 2. instalar e virar o Início (troque pelo IP da sua TV)
+powershell -File scripts\instalar.ps1 -Aparelho 192.168.0.10 -Teclas
+
+# conferir
+powershell -File scripts\verificar.ps1 -Aparelho 192.168.0.10
+```
+
+## Voltar para a tela antiga ou desinstalar
+
+```powershell
+# só trocar o Início (sem desinstalar)
+powershell -File scripts\trocar-inicio.ps1 -Aparelho 192.168.0.10 -Para Antiga
+
+# desfazer tudo e desinstalar
+powershell -File scripts\reverter.ps1 -Aparelho 192.168.0.10
+```
+
+Pela própria TV, a Central de Controle tem **"Tela antiga"**, que abre outra tela inicial instalada.
+
+## Fonte personalizada (opcional)
+
+```powershell
+powershell -File scripts\enviar-fonte.ps1 -Arquivo C:\caminho\MinhaFonte.otf -Aparelho 192.168.0.10
+```
+
+Depois, em **Ajustes da Prisma > Fonte**, escolha **Personalizada**. A fonte fica só no seu aparelho e não vai no app.
+
+## Desenvolvimento
+
+- Java puro, **sem AndroidX e sem Gradle**: `scripts\build.ps1` (aapt2 → javac → d8 → zipalign → apksigner).
+- Lógica pura em `src/app/prisma/tv/core/`, testada no PC com JUnit: `scripts\test.ps1`. Build + testes: `scripts\check.ps1`.
+- [Design](docs/design.md) · [Plano da Fase 1](docs/plans/2026-11-30-prisma-fase1.md) · [Maquetes](docs/mockups/)
+
+## Próximas fases
+
+- **Fase 2:** [prisma-otimizador](https://github.com/lora-dev-2/prisma-otimizador), um otimizador universal pelo PC.
+- **Fase 3:** **Prisma Max**, com acesso total: otimizar pela própria TV, timer de desligar e troca do Início sem PC.
 
 ## Créditos
 
-- Ideias e trechos de referência do [Free My TV](https://github.com/simbasjungles/free-my-tv) (MIT) e do [Glass TV](https://github.com/cocombee/glass-tv) (MIT).
-- Fonte [Inter](https://rsms.me/inter/), de Rasmus Andersson (SIL Open Font License 1.1).
-- Dados de clima: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
-- Inspiração visual: tvOS e iOS da Apple. A Prisma não usa fontes, imagens nem marcas da Apple e não tem relação com a Apple.
+Veja [NOTICE](NOTICE). Referências: [Free My TV](https://github.com/simbasjungles/free-my-tv) (MIT) e [Glass TV](https://github.com/cocombee/glass-tv) (MIT); fonte [Inter](https://rsms.me/inter/) (SIL OFL 1.1); dados de clima [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+A Prisma não usa fontes, imagens nem marcas da Apple e não tem relação com a Apple.
+
+Licença: [MIT](LICENSE).

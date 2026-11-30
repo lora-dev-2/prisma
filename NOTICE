@@ -1,0 +1,40 @@
+Prisma — tela inicial para Android TV
+=====================================
+
+A Prisma é um projeto independente. Não tem relação com a Apple, o Google ou fabricantes de TV.
+"Inspirado no iOS/tvOS" descreve apenas o estilo visual; nenhuma fonte, imagem ou marca da Apple
+é usada ou distribuída.
+
+Créditos e licenças de terceiros
+--------------------------------
+
+1. Free My TV — https://github.com/simbasjungles/free-my-tv
+   Licença MIT. Referência para: atalhos de ajustes com alternativas, regras das entradas HDMI
+   (incluindo o comportamento da TCL), carregamento de banners dos apps, cuidados com aparelhos
+   Xiaomi e a abordagem de build sem Gradle.
+
+2. Glass TV — https://github.com/cocombee/glass-tv
+   Licença MIT. Referência para a técnica de "vidro" sem desfoque em tempo real
+   (desfocar o fundo uma vez e desenhar o pedaço de cada painel).
+
+   Texto da licença MIT (vale para os itens 1 e 2, com os respectivos titulares):
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+   and associated documentation files (the "Software"), to deal in the Software without
+   restriction, including without limitation the rights to use, copy, modify, merge, publish,
+   distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+   Software is furnished to do so, subject to the following conditions:
+   The above copyright notice and this permission notice shall be included in all copies or
+   substantial portions of the Software.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+3. Inter — https://rsms.me/inter/  (Rasmus Andersson)
+   SIL Open Font License 1.1 — https://openfontlicense.org
+   O APK inclui um recorte (latim) dos pesos ExtraLight, Medium, Bold e ExtraBold.
+
+4. Dados de clima — Open-Meteo.com
+   Creative Commons Atribuição 4.0 (CC BY 4.0). Atribuição exibida em Ajustes da Prisma > Sobre.
+
+Licença da Prisma
+-----------------
+MIT — veja o arquivo LICENSE.

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banner de TV (16:9) da Prisma -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="640" android:viewportHeight="360">
+    <path android:fillColor="#F3F4F7" android:pathData="M0,0h640v360h-640z" />
+    <group android:translateX="150" android:translateY="10">
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M0,200 L128,170 L128,176 L0,206 Z" />
+        <path android:fillColor="#FF78AA" android:fillAlpha="0.75" android:pathData="M214,176 L340,120 L340,142 Z" />
+        <path android:fillColor="#FFD66E" android:fillAlpha="0.75" android:pathData="M214,176 L340,142 L340,166 Z" />
+        <path android:fillColor="#78EBD2" android:fillAlpha="0.75" android:pathData="M214,176 L340,166 L340,192 Z" />
+        <path android:fillColor="#8CAAFF" android:fillAlpha="0.75" android:pathData="M214,176 L340,192 L340,220 Z" />
+        <path android:fillColor="#C58CFF" android:fillAlpha="0.75" android:pathData="M214,176 L340,220 L340,250 Z" />
+        <path android:fillColor="#FFFFFF" android:strokeColor="#DCE2EC" android:strokeWidth="3"
+            android:pathData="M170,52 Q178,52 183,60 L284,238 Q290,250 276,252 L64,252 Q50,250 56,238 L157,60 Q162,52 170,52 Z" />
+    </group>
+</vector>

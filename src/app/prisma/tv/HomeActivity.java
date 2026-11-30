@@ -44,6 +44,9 @@ public class HomeActivity extends Activity {
     private DockView dock;
     private ControlPanel panel;
     private boolean hasInputs;
+    private Fonts fonts;
+    private FrameLayout root;
+    private IntroView intro;
     private Weather weather;
     private Wallpaper current;
     private Bitmap blurred;
@@ -66,7 +69,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         home = new HomeView(this);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         dock = new DockView(this, home.glass);
@@ -84,6 +87,7 @@ public class HomeActivity extends Activity {
         setContentView(root);
         hasInputs = Status.hasInputs(this);
         weather = WeatherParser.parse(prefs().getString("weather_json", null));
+        maybeIntro(getIntent());
         home.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) { current = null; applyTheme(); }
         });
@@ -104,6 +108,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        maybeIntro(intent);
         // Home apertado com a Prisma já aberta: fecha painéis e volta o foco para a dock
         if (panel.isOpen()) panel.close();
         home.focusedButton = -1;
@@ -206,6 +211,7 @@ public class HomeActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (intro != null) { if (e.getAction() == KeyEvent.ACTION_DOWN) intro.skip(); return true; }
         if (panel.isOpen() && panel.onKey(e)) return true;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         int k = e.getKeyCode();
@@ -253,6 +259,18 @@ public class HomeActivity extends Activity {
         else if (which == 1) panel.openMain();
     }
 
+    /** Abertura animada (logo da Prisma) quando a TV liga. */
+    private void maybeIntro(Intent i) {
+        if (i == null || !i.getBooleanExtra(BootReceiver.EXTRA_INTRO, false) || intro != null) return;
+        i.removeExtra(BootReceiver.EXTRA_INTRO);
+        boolean anim = Prefs.load(this).animations;
+
+        if (!anim) return;
+        intro = new IntroView(this);
+        root.addView(intro, new FrameLayout.LayoutParams(-1, -1));
+        intro.play(() -> { root.removeView(intro); intro = null; });
+    }
+
     private void openSettings() {
         startActivity(new Intent(this, SettingsActivity.class));
     }
@@ -289,6 +307,7 @@ public class HomeActivity extends Activity {
         panel.sounds = cfg.sounds;
         panel.glassStrength = cfg.glassStrength;
         panel.accent = cfg.accent;
+        if (!old.font.equals(cfg.font) || fonts == null) { fonts = Fonts.load(this, cfg); home.setFonts(fonts); panel.setFonts(fonts); }
         if (old.wallDay != cfg.wallDay || old.wallNight != cfg.wallNight || old.themeMode != cfg.themeMode) current = null;
         if (old.lat != cfg.lat || old.lon != cfg.lon) weather = null;
         home.invalidate();

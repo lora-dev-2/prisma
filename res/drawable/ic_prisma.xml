@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da Prisma: prisma de vidro com leque arco-íris (mesmo desenho da classe Logo) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="340" android:viewportHeight="340">
+    <path android:fillColor="#F3F4F7" android:pathData="M0,0h340v340h-340z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M0,200 L128,170 L128,176 L0,206 Z" />
+    <path android:fillColor="#FF78AA" android:fillAlpha="0.75" android:pathData="M214,176 L340,120 L340,142 Z" />
+    <path android:fillColor="#FFD66E" android:fillAlpha="0.75" android:pathData="M214,176 L340,142 L340,166 Z" />
+    <path android:fillColor="#78EBD2" android:fillAlpha="0.75" android:pathData="M214,176 L340,166 L340,192 Z" />
+    <path android:fillColor="#8CAAFF" android:fillAlpha="0.75" android:pathData="M214,176 L340,192 L340,220 Z" />
+    <path android:fillColor="#C58CFF" android:fillAlpha="0.75" android:pathData="M214,176 L340,220 L340,250 Z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#DCE2EC" android:strokeWidth="3"
+        android:pathData="M170,52 Q178,52 183,60 L284,238 Q290,250 276,252 L64,252 Q50,250 56,238 L157,60 Q162,52 170,52 Z" />
+    <path android:strokeColor="#C58CFF" android:strokeAlpha="0.6" android:strokeWidth="4"
+        android:pathData="M90,236 Q170,250 262,232" />
+</vector>

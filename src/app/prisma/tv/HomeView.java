@@ -52,7 +52,7 @@ final class HomeView extends View {
     final Glass glass;
     private final Icons icons = new Icons();
     private final float dp;
-    private final Typeface tLight, tMedium, tBold, tHeavy;
+    private Typeface tLight, tMedium, tBold, tHeavy;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint clockFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint clockStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -73,6 +73,8 @@ final class HomeView extends View {
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         setWillNotDraw(false);
     }
+
+    void setFonts(Fonts f) { tLight = f.light; tMedium = f.medium; tBold = f.bold; tHeavy = f.heavy; invalidate(); }
 
     Typeface medium() { return tMedium; }
     Typeface bold() { return tBold; }

@@ -66,9 +66,10 @@ public class PrismaDream extends DreamService {
             this.cfg = cfg;
             this.weather = w;
             dp = c.getResources().getDisplayMetrics().density;
-            tLight = c.getResources().getFont(R.font.inter_extralight);
-            tHeavy = c.getResources().getFont(R.font.inter_extrabold);
-            tMedium = c.getResources().getFont(R.font.inter_medium);
+            Fonts f = Fonts.load(c, cfg);
+            tLight = f.light;
+            tHeavy = f.heavy;
+            tMedium = f.medium;
         }
 
         private final Runnable frame = new Runnable() {

@@ -55,7 +55,7 @@ final class ControlPanel extends View {
     private final float dp;
     private final Glass glass;
     private final Icons icons = new Icons();
-    private final Typeface tMedium, tBold;
+    private Typeface tMedium, tBold;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF panel = new RectF(), r = new RectF();
@@ -79,6 +79,7 @@ final class ControlPanel extends View {
     }
 
     void setHost(Host h) { host = h; }
+    void setFonts(Fonts f) { tMedium = f.medium; tBold = f.bold; invalidate(); }
     boolean isOpen() { return open; }
 
     // ------------------------------------------------------------------ abrir / fechar

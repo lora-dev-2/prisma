@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Prisma — opções de logo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;500;700;800&display=block" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1920px; height:1080px; overflow:hidden; font-family:Inter, sans-serif; background:#F3F4F7; }
+  .bg { position:absolute; inset:0; background:
+      radial-gradient(900px 700px at 12% 18%, #e4defe 0%, transparent 60%),
+      radial-gradient(1000px 800px at 88% 12%, #d9ecff 0%, transparent 62%),
+      radial-gradient(900px 700px at 70% 95%, #ffe9dc 0%, transparent 60%), #F5F6F9; }
+  h1 { position:absolute; top:64px; left:80px; font-weight:800; font-size:56px; letter-spacing:-2px; color:#0d1220; }
+  .sub { position:absolute; top:136px; left:80px; font-weight:500; font-size:24px; color:rgba(13,18,32,.5); }
+  .row { position:absolute; top:220px; left:80px; right:80px; display:grid; grid-template-columns:repeat(3,1fr); gap:40px; }
+  .card { height:720px; border-radius:48px; background:rgba(255,255,255,.55); border:1.5px solid rgba(255,255,255,.9);
+          box-shadow:0 30px 80px rgba(20,30,60,.10); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:36px; }
+  .card svg { width:340px; height:340px; filter: drop-shadow(0 30px 40px rgba(30,40,80,.18)); }
+  .name { font-weight:200; font-size:64px; letter-spacing:-2px; color:#0d1220; }
+  .label { font-weight:700; font-size:24px; color:#121829; }
+  .desc { font-weight:500; font-size:20px; color:rgba(18,24,41,.55); text-align:center; max-width:440px; line-height:1.35; }
+  .caption { position:absolute; left:80px; bottom:28px; font-size:18px; font-weight:600; color:rgba(20,26,42,.38); }
+</style></head>
+<body>
+<div class="bg"></div>
+<h1>Logo da Prisma — 3 opções</h1>
+<div class="sub">Vidro fosco branco com refração arco-íris, no espírito do iOS. Sem usar marcas da Apple.</div>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="frost" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9edf5"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".6" stop-color="#ffffff" stop-opacity=".4"/><stop offset="1" stop-color="#ffffff" stop-opacity=".9"/>
+    </linearGradient>
+    <linearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff78aa"/><stop offset=".28" stop-color="#ffd66e"/><stop offset=".55" stop-color="#78ebd2"/><stop offset=".8" stop-color="#8caaff"/><stop offset="1" stop-color="#c58cff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="softer"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+</svg>
+
+<div class="row">
+  <!-- A: prisma triangular -->
+  <div class="card">
+    <svg viewBox="0 0 340 340">
+      <!-- feixe de luz branca entrando -->
+      <path d="M0 196 L128 170" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9" filter="url(#soft)"/>
+      <!-- leque arco-íris saindo -->
+      <path d="M214 176 L340 120 L340 250 Z" fill="url(#rainbow)" opacity=".55" filter="url(#softer)"/>
+      <path d="M214 176 L340 132 L340 238 Z" fill="url(#rainbow)" opacity=".8" filter="url(#soft)"/>
+      <!-- prisma -->
+      <path d="M170 52 Q178 52 183 60 L284 238 Q290 250 276 252 L64 252 Q50 250 56 238 L157 60 Q162 52 170 52 Z" fill="url(#frost)"/>
+      <path d="M170 52 Q178 52 183 60 L284 238 Q290 250 276 252 L64 252 Q50 250 56 238 L157 60 Q162 52 170 52 Z" fill="none" stroke="url(#rim)" stroke-width="3"/>
+      <path d="M90 236 Q170 250 262 232" stroke="url(#rainbow)" stroke-width="4" fill="none" opacity=".75" filter="url(#soft)"/>
+      <ellipse cx="150" cy="120" rx="40" ry="60" fill="url(#glow)" opacity=".6"/>
+    </svg>
+    <div class="label">A · Prisma de vidro</div>
+    <div class="desc">Um prisma que transforma luz branca em arco-íris. O nome desenhado.</div>
+  </div>
+
+  <!-- B: ícone squircle com P -->
+  <div class="card">
+    <svg viewBox="0 0 340 340">
+      <rect x="40" y="40" width="260" height="260" rx="70" fill="url(#frost)"/>
+      <rect x="40" y="40" width="260" height="260" rx="70" fill="none" stroke="url(#rim)" stroke-width="3"/>
+      <path d="M70 280 Q170 300 270 280" stroke="url(#rainbow)" stroke-width="6" fill="none" opacity=".8" filter="url(#soft)"/>
+      <!-- P em vidro -->
+      <path d="M128 250 L128 96 L188 96 Q236 96 236 144 Q236 192 188 192 L128 192" fill="none" stroke="#d7dde9" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M128 250 L128 96 L188 96 Q236 96 236 144 Q236 192 188 192 L128 192" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M150 218 Q200 230 232 200" stroke="url(#rainbow)" stroke-width="5" fill="none" opacity=".85" filter="url(#soft)"/>
+      <ellipse cx="120" cy="90" rx="60" ry="30" fill="url(#glow)" opacity=".7"/>
+    </svg>
+    <div class="label">B · Ícone com P</div>
+    <div class="desc">Formato de ícone do iPhone, com um P de vidro e refração.</div>
+  </div>
+
+  <!-- C: cristal / gota -->
+  <div class="card">
+    <svg viewBox="0 0 340 340">
+      <path d="M170 40 L262 118 L226 286 L114 286 L78 118 Z" fill="url(#frost)" stroke="url(#rim)" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M170 40 L170 286 M78 118 L262 118 M170 118 L114 286 M170 118 L226 286" stroke="#dfe4ee" stroke-width="2" fill="none"/>
+      <path d="M100 280 Q170 296 240 280" stroke="url(#rainbow)" stroke-width="6" fill="none" opacity=".8" filter="url(#soft)"/>
+      <path d="M210 120 L250 122 L222 260" stroke="url(#rainbow)" stroke-width="4" fill="none" opacity=".6" filter="url(#soft)"/>
+      <ellipse cx="140" cy="100" rx="36" ry="24" fill="url(#glow)" opacity=".8"/>
+    </svg>
+    <div class="label">C · Cristal lapidado</div>
+    <div class="desc">Uma joia de vidro com facetas; luz arco-íris nas bordas.</div>
+  </div>
+</div>
+<div class="caption">PRISMA · opções de logo · desenho vetorial, vira animação na abertura</div>
+</body></html>

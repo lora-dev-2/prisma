@@ -379,8 +379,8 @@ public class SettingsActivity extends Activity {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF panel = new RectF(), r = new RectF(), sw = new RectF();
-        private final android.graphics.Typeface tBold = getResources().getFont(R.font.inter_bold);
-        private final android.graphics.Typeface tMedium = getResources().getFont(R.font.inter_medium);
+        private final android.graphics.Typeface tBold = Fonts.load(SettingsActivity.this, cfg).bold;
+        private final android.graphics.Typeface tMedium = Fonts.load(SettingsActivity.this, cfg).medium;
         private Wallpaper wp;
         private Bitmap blur;
         private String title = "";

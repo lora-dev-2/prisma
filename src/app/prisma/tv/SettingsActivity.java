@@ -124,7 +124,11 @@ public class SettingsActivity extends Activity {
         r.add(toggle("Previsão", () -> cfg.showForecast, v -> cfg.showForecast = v));
         r.add(choice("Tipo de previsão", new String[] { "Próximas horas", "Próximos dias" },
                 () -> idx(cfg.forecastMode, "HOURS", "DAYS"), i -> cfg.forecastMode = i == 0 ? "HOURS" : "DAYS"));
-        r.add(toggle("Tocando agora", () -> cfg.showNowPlaying, v -> { cfg.showNowPlaying = v; NowPlayingGate.apply(this, v); }));
+        if (NowPlaying.supported(this)) {
+            r.add(toggle("Tocando agora", () -> cfg.showNowPlaying, v -> { cfg.showNowPlaying = v; NowPlayingGate.apply(this, v); }));
+        } else {
+            r.add(action("Tocando agora", () -> "Indisponível neste aparelho", null));
+        }
         r.add(toggle("Ícones de Wi-Fi e Bluetooth", () -> cfg.showStatus, v -> cfg.showStatus = v));
         r.add(toggle("Memória livre", () -> cfg.showRam, v -> cfg.showRam = v));
 

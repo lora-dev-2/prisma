@@ -3,3 +3,4 @@ out/
 tools/
 
 .superpowers/
+scripts/estado-*.txt

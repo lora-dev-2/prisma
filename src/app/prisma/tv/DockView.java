@@ -1,6 +1,5 @@
 package app.prisma.tv;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
@@ -11,7 +10,6 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.SoundEffectConstants;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +48,7 @@ final class DockView extends View {
     private int prevFocus = -1;
     private float press = 1f;      // 0,96 ao apertar OK
     private float scrollX = 0f;
-    private ValueAnimator focusAnim, pressAnim;
+    private Tween focusAnim, pressAnim;
 
     DockView(Context c, Glass sharedGlass) {
         super(c);
@@ -98,10 +96,7 @@ final class DockView extends View {
         if (sounds) playSoundEffect(SoundEffectConstants.CLICK);
         if (animations) {
             if (pressAnim != null) pressAnim.cancel();
-            pressAnim = ValueAnimator.ofFloat(0.96f, 1f);
-            pressAnim.setDuration(100);
-            pressAnim.addUpdateListener(a -> { press = (float) a.getAnimatedValue(); invalidate(); });
-            pressAnim.start();
+            pressAnim = Tween.run(this, 100, false, x -> { press = 0.96f + 0.04f * x; invalidate(); }, null);
         }
         if (listener != null) listener.onOpen(pkg);
     }
@@ -111,11 +106,7 @@ final class DockView extends View {
     private void animateFocus() {
         if (focusAnim != null) focusAnim.cancel();
         if (!animations) { anim = 1f; invalidate(); return; }
-        focusAnim = ValueAnimator.ofFloat(0f, 1f);
-        focusAnim.setDuration(200);
-        focusAnim.setInterpolator(new DecelerateInterpolator());
-        focusAnim.addUpdateListener(a -> { anim = (float) a.getAnimatedValue(); invalidate(); });
-        focusAnim.start();
+        focusAnim = Tween.run(this, 200, true, x -> { anim = x; invalidate(); }, null);
     }
 
     @Override

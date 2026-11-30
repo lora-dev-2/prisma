@@ -1,6 +1,5 @@
 package app.prisma.tv;
 
-import android.animation.ValueAnimator;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -21,7 +20,6 @@ import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.SoundEffectConstants;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,7 +65,7 @@ final class ControlPanel extends View {
     private final List<Item> items = new ArrayList<>();
     private int focus;
     private float slide = 0f; // 0 fechado … 1 aberto
-    private ValueAnimator anim;
+    private Tween anim;
 
     ControlPanel(Context c, Glass glass, Typeface medium, Typeface bold) {
         super(c);
@@ -158,14 +156,8 @@ final class ControlPanel extends View {
     private void animateTo(float target, Runnable end) {
         if (anim != null) anim.cancel();
         if (!animations) { slide = target; invalidate(); if (end != null) end.run(); return; }
-        anim = ValueAnimator.ofFloat(slide, target);
-        anim.setDuration(220);
-        anim.setInterpolator(new DecelerateInterpolator());
-        anim.addUpdateListener(a -> { slide = (float) a.getAnimatedValue(); invalidate(); });
-        if (end != null) anim.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator a) { if (slide == target) end.run(); }
-        });
-        anim.start();
+        float from = slide;
+        anim = Tween.run(this, 220, true, x -> { slide = from + (target - from) * x; invalidate(); }, end);
     }
 
     // ------------------------------------------------------------------ teclas

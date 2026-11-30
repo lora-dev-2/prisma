@@ -40,6 +40,15 @@ public class NowPlaying extends NotificationListenerService {
         return null;
     }
 
+    /**
+     * Em aparelhos marcados como de pouca memória (ro.config.low_ram, ex.: Mi TV Stick), o Android
+     * não liga ouvintes de notificação nem com a permissão dada. Aí o item fica indisponível.
+     */
+    static boolean supported(Context c) {
+        android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        return am == null || !am.isLowRamDevice();
+    }
+
     /** O acesso está liberado? (senão o item fica escondido) */
     static boolean allowed(Context c) {
         try {

@@ -94,13 +94,8 @@ public class PrismaDream extends DreamService {
         void stop() { running = false; h.removeCallbacksAndMessages(null); }
 
         private void fadeTo(float target, Runnable end) {
-            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(alpha, target);
-            a.setDuration(cfg.animations ? 1000 : 0);
-            a.addUpdateListener(v -> { alpha = (float) v.getAnimatedValue(); invalidate(); });
-            if (end != null) a.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator x) { end.run(); }
-            });
-            a.start();
+            float from = alpha;
+            Tween.run(this, cfg.animations ? 1000 : 0, false, x -> { alpha = from + (target - from) * x; invalidate(); }, end);
         }
 
         @Override

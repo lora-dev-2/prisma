@@ -1,7 +1,7 @@
 # Prisma 🌈
 
 **Uma tela inicial ultra leve para Android TV, no estilo Apple.**
-Relógio gigante de vidro, dock no estilo Apple TV, Central de Controle, tema claro de dia e escuro à noite, abertura animada ao ligar e tudo personalizável pelo controle remoto.
+Relógio gigante de vidro, dock no estilo Apple TV, Central de Controle, tema claro de dia e escuro à noite e tudo personalizável pelo controle remoto.
 
 ![Início, tema claro, relógio de vidro](docs/fotos/inicio-claro.png)
 
@@ -28,10 +28,6 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 |---|---|
 | ![Ajustes](docs/fotos/ajustes.png) | ![Protetor de tela](docs/fotos/protetor-de-tela.png) |
 
-| Abertura: o prisma | Abertura: o círculo arco-íris revelando a tela |
-|---|---|
-| ![Abertura 1](docs/fotos/abertura-1.png) | ![Abertura 2](docs/fotos/abertura-2.png) |
-
 ## O que vem na Prisma
 
 - **Relógio gigante** em dois estilos: vidro fino com borda arco-íris, ou sólido e grosso; tamanho, 12/24 h, segundos, à esquerda ou no centro.
@@ -39,7 +35,7 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 - **Dock de vidro** com os banners das marcas, foco no estilo Apple TV, ordem e apps escondidos pelos ajustes.
 - **Central de Controle** com Wi-Fi, Bluetooth, som, tela, entradas HDMI (TVs), data e hora, armazenamento, todos os ajustes e **"Tela antiga"**.
 - **Tema automático** pelo nascer e pôr do sol, com fundos Prisma claro e escuro, preto, branco e azul escuro.
-- **Abertura animada** ao ligar a TV e **protetor de tela** personalizável.
+- **Abre sozinha ao ligar a TV** e tem **protetor de tela** personalizável.
 - **Botão do controle** que abre um app escolhido (serviço de acessibilidade que só lê teclas).
 - **Fonte personalizada** opcional: a Prisma usa a Inter, e você pode colocar outra fonte só no seu aparelho.
 

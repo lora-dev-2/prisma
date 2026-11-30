@@ -77,14 +77,25 @@ public class HomeActivity extends Activity {
         root = new FrameLayout(this);
         home = new HomeView(this);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
+        // Relógio, fundo e status ficam guardados como uma imagem na GPU: a dock e a Central animam por cima
+        // sem redesenhar o relógio (sombra grande + borda arco-íris) a cada quadro. Medido no Mi Stick: 53 → 23 ms.
+        home.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
         dock = new DockView(this, home.glass);
         root.addView(dock, new FrameLayout.LayoutParams(-1, -1));
         dock.setListener(new DockView.Listener() {
             @Override public void onOpen(String pkg) { openApp(pkg); }
             @Override public void onOptions(String pkg) { showAppOptions(pkg); }
         });
+        android.view.View scrim = new android.view.View(this);
+        scrim.setBackgroundColor(0x2E0F1423); // escurece um pouco o fundo com a Central aberta
+        scrim.setAlpha(0f);
+        scrim.setVisibility(android.view.View.GONE);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         panel = new ControlPanel(this, home.glass, home.medium(), home.bold());
-        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        panel.setScrim(scrim);
+        float density = getResources().getDisplayMetrics().density;
+        root.addView(panel, new FrameLayout.LayoutParams(Math.round(ControlPanel.widthDp() * density), -1,
+                android.view.Gravity.END));
         panel.setHost(new ControlPanel.Host() {
             @Override public void onPanelClosed() { }
             @Override public void openPrismaSettings() { openSettings(); }
@@ -138,6 +149,7 @@ public class HomeActivity extends Activity {
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level >= TRIM_MEMORY_UI_HIDDEN && blurred != null && !visible) {
+            dock.releaseBar();
             blurred.recycle();
             blurred = null;
             current = null; // recria ao voltar

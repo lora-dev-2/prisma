@@ -26,6 +26,10 @@ final class Glass {
     private Bitmap blur;
     private int screenW, screenH;
     private boolean dark, solid;
+    /** Muda a cada troca de fundo: quem guarda vidro pronto em bitmap sabe que precisa refazer. */
+    private int version;
+
+    int version() { return version; }
 
     Glass(float density) {
         dp = density;
@@ -38,6 +42,7 @@ final class Glass {
     /** Troca o fundo de referência (chamar quando o fundo/tema mudar). */
     void setBackdrop(Bitmap blurred, int screenW, int screenH, boolean dark, boolean solid) {
         this.blur = blurred; this.screenW = screenW; this.screenH = screenH; this.dark = dark; this.solid = solid;
+        version++;
         blurPaint.setShader(blurred == null ? null
                 : new BitmapShader(blurred, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
     }

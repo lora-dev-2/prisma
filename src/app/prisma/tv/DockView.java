@@ -2,12 +2,9 @@ package app.prisma.tv;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.view.SoundEffectConstants;
 import android.view.View;
 
@@ -38,7 +35,6 @@ final class DockView extends View {
     private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF tmpR = new RectF();
-    private final Matrix m = new Matrix();
     private final RectF bar = new RectF(), r = new RectF();
     private Listener listener;
 
@@ -131,14 +127,15 @@ final class DockView extends View {
             scrollX = 0;
         }
 
-        glass.draw(c, bar, 22 * dp, 0, 0, glassStrength);
-        if (prismEdge) glass.prismEdge(c, bar, 22 * dp);
+        drawBar(c);
+        float rad = 9 * dp;
+        int bw = Math.round(cw), bh = Math.round(ch);
+        ensureShadows(bw, bh, rad);
 
         c.save();
         // só corta nas bordas quando há rolagem; senão o cartão em foco pode passar da barra
         if (content > inner) c.clipRect(bar.left + 2, bar.top - 40 * dp, bar.right - 2, bar.bottom + 40 * dp);
         float x0 = barLeft + pad + (content < inner ? (inner - content) / 2f : 0) - scrollX;
-        int bw = Math.round(cw), bh = Math.round(ch);
         for (int pass = 0; pass < 2; pass++) { // desenha o foco por último (por cima dos vizinhos)
             for (int i = 0; i < apps.size(); i++) {
                 boolean isFocus = active && i == focus;
@@ -152,21 +149,11 @@ final class DockView extends View {
                 r.set(x, barTop + pad, x + cw, barTop + pad + ch);
                 c.save();
                 c.scale(s, s, r.centerX(), r.centerY());
-                float rad = 9 * dp;
-                // sombra
-                shadow.setColor(0xFF000000);
-                shadow.setShadowLayer(isFocus ? 22 * dp : 5 * dp, 0, isFocus ? 12 * dp : 2.5f * dp, isFocus ? 0x80141932 : 0x29141932);
-                c.drawRoundRect(r, rad, rad, shadow);
-                if (isFocus) { // halo branco suave em volta (aparece até em cartão branco)
-                    halo.setShadowLayer(14 * dp, 0, 0, 0xB3FFFFFF);
-                    c.drawRoundRect(r, rad, rad, halo);
-                }
-                // banner
-                Bitmap b = banners.load(apps.get(i), bw, bh, whiteCards);
-                card.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-                m.setTranslate(r.left, r.top);
-                card.getShader().setLocalMatrix(m);
-                c.drawRoundRect(r, rad, rad, card);
+                // sombra (e, no foco, o halo branco) já pronta em bitmap: desfocar a cada quadro travava o Mi Stick
+                Bitmap sh = isFocus ? focusShadow : restShadow;
+                c.drawBitmap(sh, r.left - shadowPad, r.top - shadowPad, card);
+                // banner (cantos já arredondados)
+                c.drawBitmap(banners.load(apps.get(i), bw, bh, whiteCards, rad), null, r, card);
                 if (isFocus) {
                     c.drawRoundRect(r, rad, rad, ring);
                     tmpR.set(r.left - 2 * dp, r.top - 2 * dp, r.right + 2 * dp, r.bottom + 2 * dp);
@@ -177,4 +164,62 @@ final class DockView extends View {
         }
         c.restore();
     }
+
+    // ---------------------------------------------------------------- partes prontas em bitmap
+
+    private Bitmap barCache;
+    private final RectF barKey = new RectF();
+    private int barGlassVersion = -1;
+    private float barStrength = -1;
+    private boolean barPrism;
+
+    /** A barra de vidro só muda com o fundo, o tamanho ou os ajustes: desenha uma vez e copia. */
+    private void drawBar(Canvas c) {
+        float pad = 18 * dp; // espaço para a sombra do vidro
+        if (barCache == null || barCache.isRecycled() || !barKey.equals(bar) || barGlassVersion != glass.version()
+                || barStrength != glassStrength || barPrism != prismEdge) {
+            if (barCache != null) barCache.recycle();
+            barCache = Bitmap.createBitmap(Math.round(bar.width() + 2 * pad), Math.round(bar.height() + 2 * pad),
+                    Bitmap.Config.ARGB_8888);
+            Canvas bc = new Canvas(barCache);
+            bc.translate(-(bar.left - pad), -(bar.top - pad)); // mesmas coordenadas da tela: o vidro alinha com o fundo
+            glass.draw(bc, bar, 22 * dp, 0, 0, glassStrength);
+            if (prismEdge) glass.prismEdge(bc, bar, 22 * dp);
+            barKey.set(bar);
+            barGlassVersion = glass.version();
+            barStrength = glassStrength;
+            barPrism = prismEdge;
+        }
+        c.drawBitmap(barCache, bar.left - pad, bar.top - pad, null);
+    }
+
+    private Bitmap restShadow, focusShadow;
+    private float shadowPad;
+    private int shadowW, shadowH;
+
+    /** Sombra normal e sombra de foco (com halo) de um cartão, feitas uma vez por tamanho de cartão. */
+    private void ensureShadows(int w, int h, float rad) {
+        if (restShadow != null && shadowW == w && shadowH == h) return;
+        if (restShadow != null) { restShadow.recycle(); focusShadow.recycle(); }
+        shadowW = w; shadowH = h;
+        shadowPad = 40 * dp; // cobre o desfoque de 22 dp + deslocamento de 12 dp
+        int bw = Math.round(w + 2 * shadowPad), bh = Math.round(h + 2 * shadowPad);
+        RectF cr = new RectF(shadowPad, shadowPad, shadowPad + w, shadowPad + h);
+
+        restShadow = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        Canvas rc = new Canvas(restShadow);
+        shadow.setColor(0xFF000000);
+        shadow.setShadowLayer(5 * dp, 0, 2.5f * dp, 0x29141932);
+        rc.drawRoundRect(cr, rad, rad, shadow);
+
+        focusShadow = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        Canvas fc = new Canvas(focusShadow);
+        shadow.setShadowLayer(22 * dp, 0, 12 * dp, 0x80141932);
+        fc.drawRoundRect(cr, rad, rad, shadow);
+        halo.setShadowLayer(14 * dp, 0, 0, 0xB3FFFFFF); // halo branco suave (aparece até em cartão branco)
+        fc.drawRoundRect(cr, rad, rad, halo);
+    }
+
+    /** Solta a barra pronta (ela depende do fundo desfocado, que também é solto quando o app vai para o fundo). */
+    void releaseBar() { if (barCache != null) { barCache.recycle(); barCache = null; } }
 }

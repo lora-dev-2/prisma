@@ -66,6 +66,13 @@ final class ControlPanel extends View {
     private int focus;
     private float slide = 0f; // 0 fechado … 1 aberto
     private Tween anim;
+    /** Escurecimento atrás do painel (View própria: só muda a transparência, sem redesenhar). */
+    private View scrim;
+
+    /** Largura da View: painel + margem dos dois lados (a sombra do vidro cabe na margem). */
+    static float widthDp() { return 420 + 2 * 20; }
+
+    void setScrim(View s) { scrim = s; }
 
     ControlPanel(Context c, Glass glass, Typeface medium, Typeface bold) {
         super(c);
@@ -143,21 +150,37 @@ final class ControlPanel extends View {
     private void show() {
         boolean wasOpen = open;
         open = true;
+        // o painel vira uma imagem na GPU: deslizar é só mover a imagem (no Mi Stick: 65 ms → ver medir-fluidez.ps1)
+        setLayerType(LAYER_TYPE_HARDWARE, null);
         setVisibility(VISIBLE);
-        if (!wasOpen) animateTo(1f, null); else invalidate();
+        if (scrim != null) scrim.setVisibility(VISIBLE);
+        invalidate();
+        if (!wasOpen) animateTo(1f, null);
     }
 
     void close() {
         if (!open) return;
         open = false;
-        animateTo(0f, () -> { setVisibility(GONE); if (host != null) host.onPanelClosed(); });
+        animateTo(0f, () -> {
+            setVisibility(GONE);
+            if (scrim != null) scrim.setVisibility(GONE);
+            setLayerType(LAYER_TYPE_NONE, null); // solta a memória da imagem
+            if (host != null) host.onPanelClosed();
+        });
     }
 
     private void animateTo(float target, Runnable end) {
         if (anim != null) anim.cancel();
-        if (!animations) { slide = target; invalidate(); if (end != null) end.run(); return; }
+        if (!animations) { applySlide(target); if (end != null) end.run(); return; }
         float from = slide;
-        anim = Tween.run(this, 220, true, x -> { slide = from + (target - from) * x; invalidate(); }, end);
+        anim = Tween.run(this, 220, true, x -> applySlide(from + (target - from) * x), end);
+    }
+
+    /** Desliza movendo a View (sem redesenhar) e esmaece o fundo. */
+    private void applySlide(float s) {
+        slide = s;
+        setTranslationX((1f - s) * widthDp() * dp); // não usa getWidth(): na 1ª abertura a View ainda não foi medida
+        if (scrim != null) scrim.setAlpha(s);
     }
 
     // ------------------------------------------------------------------ teclas
@@ -306,15 +329,12 @@ final class ControlPanel extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        if (slide <= 0f) return;
         int w = getWidth(), h = getHeight();
         boolean dark = glass.isDark();
-        c.drawColor(((int) (0x2E * slide) << 24) | 0x0F1423); // escurece o fundo
-
-        float pw = 420 * dp, m = 20 * dp;
-        float off = (1f - slide) * (pw + m);
-        panel.set(w - m - pw + off, m, w - m + off, h - m);
-        glass.draw(c, panel, 24 * dp, 0, 0, glassStrength * 1.15f);
+        float m = 20 * dp;
+        panel.set(m, m, w - m, h - m);
+        // o vidro pega o pedaço do fundo pela posição da View na tela (ela fica encostada à direita)
+        glass.draw(c, panel, 24 * dp, getLeft(), getTop(), glassStrength * 1.15f);
         glass.prismEdge(c, panel, 24 * dp);
 
         int ink = dark ? 0xFFFFFFFF : 0xFF121829, soft = dark ? 0x99FFFFFF : 0x8C121829;

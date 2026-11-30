@@ -13,9 +13,10 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 
 | Medida (Mi TV Stick) | Prisma | Meta |
 |---|---|---|
-| Tamanho do APK | **157 KB** | até 1 MB |
-| Memória em uso | **~23–29 MB** | até 45 MB |
+| Tamanho do APK | **153 KB** | até 1 MB |
+| Memória em uso | **~22–33 MB** | até 45 MB |
 | Abrir pelo botão Home | **~15–40 ms** | até 1 s |
+| Quadro da animação de foco da dock | **~5 ms** (antes 53 ms) | até 20 ms |
 | Bibliotecas e processos em segundo plano | **nenhum** | nenhum |
 
 ## Prints
@@ -56,6 +57,9 @@ powershell -File scripts\instalar.ps1 -Aparelho 192.168.0.10 -Teclas
 
 # conferir
 powershell -File scripts\verificar.ps1 -Aparelho 192.168.0.10
+
+# medir a fluidez das animações (dock e Central de Controle)
+powershell -File scripts\medir-fluidez.ps1 -Aparelho 192.168.0.10
 ```
 
 ## Voltar para a tela antiga ou desinstalar

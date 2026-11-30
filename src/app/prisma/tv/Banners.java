@@ -5,8 +5,12 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.util.LruCache;
 
@@ -27,10 +31,22 @@ final class Banners {
         return i;
     }
 
-    Bitmap load(String pkg, int wPx, int hPx, boolean whiteCard) {
-        String key = pkg + "@" + wPx + "x" + hPx + (whiteCard ? "w" : "b");
+    /** Cartão pronto, já com os cantos arredondados (a dock só copia o bitmap, sem recortar a cada quadro). */
+    Bitmap load(String pkg, int wPx, int hPx, boolean whiteCard, float radiusPx) {
+        String key = pkg + "@" + wPx + "x" + hPx + (whiteCard ? "w" : "b") + radiusPx;
         Bitmap b = cache.get(key);
         if (b != null && !b.isRecycled()) return b;
+        Bitmap flat = draw(pkg, wPx, hPx, whiteCard);
+        Bitmap out = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setShader(new BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        new Canvas(out).drawRoundRect(new RectF(0, 0, wPx, hPx), radiusPx, radiusPx, p);
+        flat.recycle();
+        cache.put(key, out);
+        return out;
+    }
+
+    private Bitmap draw(String pkg, int wPx, int hPx, boolean whiteCard) {
         Drawable banner = whiteCard ? null : bannerOf(pkg);
         Bitmap out = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
@@ -47,7 +63,6 @@ final class Banners {
                 icon.draw(c);
             }
         }
-        cache.put(key, out);
         return out;
     }
 

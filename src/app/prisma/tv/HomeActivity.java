@@ -41,6 +41,8 @@ public class HomeActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private HomeView home;
     private DockView dock;
+    private ControlPanel panel;
+    private boolean hasInputs;
     private Weather weather;
     private Wallpaper current;
     private Bitmap blurred;
@@ -76,7 +78,14 @@ public class HomeActivity extends Activity {
             @Override public void onOpen(String pkg) { openApp(pkg); }
             @Override public void onOptions(String pkg) { showAppOptions(pkg); }
         });
+        panel = new ControlPanel(this, home.glass, home.medium(), home.bold());
+        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        panel.setHost(new ControlPanel.Host() {
+            @Override public void onPanelClosed() { }
+            @Override public void openPrismaSettings() { openSettings(); }
+        });
         setContentView(root);
+        hasInputs = Status.hasInputs(this);
         weather = WeatherParser.parse(prefs().getString("weather_json", null));
         home.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) { current = null; applyTheme(); }
@@ -92,6 +101,16 @@ public class HomeActivity extends Activity {
         ui.removeCallbacks(tick);
         tick.run();
         maybeFetchWeather();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // Home apertado com a Prisma já aberta: fecha painéis e volta o foco para a dock
+        if (panel.isOpen()) panel.close();
+        home.focusedButton = -1;
+        home.invalidate();
+        dock.setActive(true);
     }
 
     @Override
@@ -188,6 +207,7 @@ public class HomeActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (panel.isOpen() && panel.onKey(e)) return true;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         int k = e.getKeyCode();
         boolean inDock = dock.isActive();
@@ -228,8 +248,14 @@ public class HomeActivity extends Activity {
         if (dock.sounds) home.playSoundEffect(SoundEffectConstants.NAVIGATION_RIGHT);
     }
 
-    /** Botões de cima: 0 entradas, 1 Central de Controle (Tarefa 7). */
-    private void onTopButton(int which) { }
+    /** Botões de cima: 0 entradas, 1 Central de Controle. */
+    private void onTopButton(int which) {
+        if (which == 0) panel.openInputs();
+        else if (which == 1) panel.openMain();
+    }
+
+    /** Ajustes da Prisma (Tarefa 8). */
+    private void openSettings() { }
 
     /** Escolhe o fundo pelo tema; só refaz o desfoque quando o fundo muda. */
     private void applyTheme() {
@@ -248,21 +274,7 @@ public class HomeActivity extends Activity {
     }
 
     private void refreshStatus() {
-        boolean wifi = false;
-        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (cm != null) {
-            NetworkInfo n = cm.getActiveNetworkInfo();
-            wifi = n != null && n.isConnected();
-        }
-        boolean bt = false;
-        try {
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            bt = a != null && a.isEnabled();
-        } catch (SecurityException ignored) { }
-        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
-        home.setStatus(wifi, bt, mi.availMem / (1024 * 1024), false);
+        home.setStatus(Status.wifiOn(this), Status.bluetoothOn(), Status.ramFreeMb(this), hasInputs);
     }
 
     /** Clima: no máximo a cada 30 min, e só com a tela visível. */

@@ -1,0 +1,362 @@
+package app.prisma.tv;
+
+import android.animation.ValueAnimator;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.media.tv.TvContract;
+import android.media.tv.TvInputInfo;
+import android.media.tv.TvInputManager;
+import android.os.Build;
+import android.os.Environment;
+import android.os.StatFs;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import app.prisma.tv.core.InputRule;
+import app.prisma.tv.core.SettingsLinks;
+import app.prisma.tv.core.SettingsLinks.Link;
+
+/**
+ * Central de Controle: painel de vidro que entra pela direita, dentro da própria tela inicial.
+ * Modo grade (atalhos) e modo lista (entradas HDMI, tela antiga).
+ */
+final class ControlPanel extends View {
+    static final class Item {
+        final char icon; final String title; final String sub; final Runnable action; final boolean on;
+        Item(char icon, String title, String sub, boolean on, Runnable action) {
+            this.icon = icon; this.title = title; this.sub = sub; this.on = on; this.action = action;
+        }
+    }
+
+    interface Host {
+        void onPanelClosed();
+        void openPrismaSettings();
+    }
+
+    boolean sounds = true, animations = true;
+    float glassStrength = 1f;
+
+    private final float dp;
+    private final Glass glass;
+    private final Icons icons = new Icons();
+    private final Typeface tMedium, tBold;
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF panel = new RectF(), r = new RectF();
+    private Host host;
+
+    private boolean open;
+    private boolean listMode;
+    private String title = "", subtitle = "";
+    private final List<Item> items = new ArrayList<>();
+    private int focus;
+    private float slide = 0f; // 0 fechado … 1 aberto
+    private ValueAnimator anim;
+
+    ControlPanel(Context c, Glass glass, Typeface medium, Typeface bold) {
+        super(c);
+        dp = c.getResources().getDisplayMetrics().density;
+        this.glass = glass;
+        tMedium = medium;
+        tBold = bold;
+        setVisibility(GONE);
+    }
+
+    void setHost(Host h) { host = h; }
+    boolean isOpen() { return open; }
+
+    // ------------------------------------------------------------------ abrir / fechar
+
+    void openMain() {
+        listMode = false;
+        title = "Central de Controle";
+        subtitle = "Tudo da TV, sem sair da Prisma";
+        items.clear();
+        Context c = getContext();
+        items.add(link('w', "Wi-Fi", Status.wifiLabel(c), Status.wifiOn(c), Link.WIFI));
+        items.add(link('b', "Bluetooth", "Controles e fones", Status.bluetoothOn(), Link.BLUETOOTH));
+        items.add(link('v', "Som", "Volume e saída", false, Link.SOUND));
+        items.add(link('d', "Tela", "Resolução e imagem", false, Link.DISPLAY));
+        List<Item> inputs = inputItems(c);
+        if (!inputs.isEmpty()) {
+            items.add(new Item('i', "Entradas", inputsSummary(inputs), false, this::openInputs));
+        }
+        items.add(link('h', "Data e hora", "Fuso e relógio", false, Link.DATETIME));
+        items.add(link('x', "Armazenamento", freeStorage(), false, Link.STORAGE));
+        items.add(new Item('*', "Ajustes da Prisma", "Relógio, cores, fundos", false, () -> {
+            close(); if (host != null) host.openPrismaSettings();
+        }));
+        items.add(link('g', "Todos os ajustes", "Do Android", false, Link.ALL_SETTINGS));
+        items.add(new Item('<', "Tela antiga", "Abrir outra tela inicial", false, this::openOldHomes));
+        focus = 0;
+        show();
+    }
+
+    void openInputs() {
+        listMode = true;
+        title = "Entradas";
+        subtitle = "Escolha o que mostrar na TV";
+        items.clear();
+        items.addAll(inputItems(getContext()));
+        focus = 0;
+        show();
+    }
+
+    void openOldHomes() {
+        listMode = true;
+        title = "Tela antiga";
+        subtitle = "Abre outra tela inicial (o Início padrão continua a Prisma)";
+        items.clear();
+        PackageManager pm = getContext().getPackageManager();
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        for (ResolveInfo ri : pm.queryIntentActivities(home, 0)) {
+            String pkg = ri.activityInfo.packageName;
+            if (pkg.equals(getContext().getPackageName()) || ri.activityInfo.name.endsWith("FallbackHome")) continue;
+            String label = ri.loadLabel(pm).toString();
+            ComponentName cn = new ComponentName(pkg, ri.activityInfo.name);
+            items.add(new Item('<', label, pkg, false, () -> launch(new Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME).setComponent(cn))));
+        }
+        if (items.isEmpty()) items.add(new Item('<', "Nenhuma outra tela inicial", "Instale ou reative uma", false, null));
+        focus = 0;
+        show();
+    }
+
+    private void show() {
+        boolean wasOpen = open;
+        open = true;
+        setVisibility(VISIBLE);
+        if (!wasOpen) animateTo(1f, null); else invalidate();
+    }
+
+    void close() {
+        if (!open) return;
+        open = false;
+        animateTo(0f, () -> { setVisibility(GONE); if (host != null) host.onPanelClosed(); });
+    }
+
+    private void animateTo(float target, Runnable end) {
+        if (anim != null) anim.cancel();
+        if (!animations) { slide = target; invalidate(); if (end != null) end.run(); return; }
+        anim = ValueAnimator.ofFloat(slide, target);
+        anim.setDuration(220);
+        anim.setInterpolator(new DecelerateInterpolator());
+        anim.addUpdateListener(a -> { slide = (float) a.getAnimatedValue(); invalidate(); });
+        if (end != null) anim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) { if (slide == target) end.run(); }
+        });
+        anim.start();
+    }
+
+    // ------------------------------------------------------------------ teclas
+
+    boolean onKey(KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        int cols = listMode ? 1 : 2;
+        int n = items.size();
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
+                if (listMode) openMain(); else close();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (cols == 2 && focus % 2 == 1) moveTo(focus - 1, SoundEffectConstants.NAVIGATION_LEFT);
+                else if (focus % 2 == 0) close();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (cols == 2 && focus % 2 == 0 && focus + 1 < n) moveTo(focus + 1, SoundEffectConstants.NAVIGATION_RIGHT);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (focus - cols >= 0) moveTo(focus - cols, SoundEffectConstants.NAVIGATION_UP);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (focus + cols < n) moveTo(focus + cols, SoundEffectConstants.NAVIGATION_DOWN);
+                else if (cols == 2 && focus + 1 < n && focus % 2 == 0) moveTo(n - 1, SoundEffectConstants.NAVIGATION_DOWN);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (e.getRepeatCount() == 0 && focus < n && items.get(focus).action != null) {
+                    if (sounds) playSoundEffect(SoundEffectConstants.CLICK);
+                    items.get(focus).action.run();
+                }
+                return true;
+            case KeyEvent.KEYCODE_HOME:
+                return false;
+            default:
+                return true;
+        }
+    }
+
+    private void moveTo(int i, int sound) {
+        focus = i;
+        if (sounds) playSoundEffect(sound);
+        invalidate();
+    }
+
+    // ------------------------------------------------------------------ ações
+
+    private Item link(char icon, String title, String sub, boolean on, Link l) {
+        return new Item(icon, title, sub, on, () -> openLink(l));
+    }
+
+    private void openLink(Link l) {
+        PackageManager pm = getContext().getPackageManager();
+        for (String[] t : SettingsLinks.chain(l)) {
+            Intent i = new Intent();
+            if (t[0] != null) i.setAction(t[0]);
+            if (t[1] != null) i.setPackage(t[1]);
+            if (t[2] != null) i.setComponent(ComponentName.unflattenFromString(t[2]));
+            if (i.resolveActivity(pm) != null && launch(i)) return;
+        }
+    }
+
+    private boolean launch(Intent i) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            close();
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;
+        }
+    }
+
+    private List<Item> inputItems(Context c) {
+        List<Item> out = new ArrayList<>();
+        TvInputManager tim = (TvInputManager) c.getSystemService(Context.TV_INPUT_SERVICE);
+        if (tim == null) return out;
+        boolean tcl = Build.MANUFACTURER.toLowerCase(Locale.ROOT).contains("tcl") || isInstalled(c, "com.tcl.tv");
+        try {
+            for (TvInputInfo info : tim.getTvInputList()) {
+                if (!InputRule.keep(info.getType(), info.getParentId())) continue;
+                boolean on = InputRule.isConnected(tim.getInputState(info.getId()), tcl);
+                CharSequence label = info.loadLabel(c);
+                String id = info.getId();
+                out.add(new Item('i', TextUtils.isEmpty(label) ? "HDMI" : label.toString(),
+                        on ? "Conectado" : "Nada conectado", on,
+                        () -> launch(new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id)))));
+            }
+        } catch (Exception ignored) { }
+        Intent live = c.getPackageManager().getLaunchIntentForPackage("com.tcl.tv");
+        if (live == null) live = c.getPackageManager().getLeanbackLaunchIntentForPackage("com.tcl.tv");
+        if (live != null) {
+            Intent l2 = live;
+            out.add(new Item('i', "TV ao vivo", "Canais da antena", false, () -> launch(l2)));
+        }
+        return out;
+    }
+
+    private static String inputsSummary(List<Item> inputs) {
+        StringBuilder b = new StringBuilder();
+        for (Item i : inputs) {
+            if (!i.on && !"TV ao vivo".equals(i.title)) continue;
+            if (b.length() > 0) b.append(" · ");
+            b.append(i.title);
+        }
+        return b.length() > 0 ? b.toString() : inputs.size() + " entradas";
+    }
+
+    private static boolean isInstalled(Context c, String pkg) {
+        try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
+
+    private static String freeStorage() {
+        try {
+            StatFs s = new StatFs(Environment.getDataDirectory().getPath());
+            double gb = s.getAvailableBytes() / 1e9;
+            return String.format(new Locale("pt", "BR"), "%.1f GB livres", gb);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    // ------------------------------------------------------------------ desenho
+
+    @Override
+    protected void onDraw(Canvas c) {
+        if (slide <= 0f) return;
+        int w = getWidth(), h = getHeight();
+        boolean dark = glass.isDark();
+        c.drawColor(((int) (0x2E * slide) << 24) | 0x0F1423); // escurece o fundo
+
+        float pw = 420 * dp, m = 20 * dp;
+        float off = (1f - slide) * (pw + m);
+        panel.set(w - m - pw + off, m, w - m + off, h - m);
+        glass.draw(c, panel, 24 * dp, 0, 0, glassStrength * 1.15f);
+        glass.prismEdge(c, panel, 24 * dp);
+
+        int ink = dark ? 0xFFFFFFFF : 0xFF121829, soft = dark ? 0x99FFFFFF : 0x8C121829;
+        float x = panel.left + 22 * dp, y = panel.top + 46 * dp;
+        text.setTypeface(tBold); text.setTextSize(24 * dp); text.setColor(ink); text.setLetterSpacing(-0.02f);
+        c.drawText(title, x, y, text);
+        text.setTypeface(tMedium); text.setTextSize(12.5f * dp); text.setColor(soft); text.setLetterSpacing(0f);
+        c.drawText(subtitle, x, y + 22 * dp, text);
+
+        float top = y + 40 * dp, gap = 8 * dp;
+        int cols = listMode ? 1 : 2;
+        float tw = (panel.width() - 44 * dp - (cols - 1) * gap) / cols;
+        float th = listMode ? 50 * dp : 56 * dp;
+        int rows = (items.size() + cols - 1) / cols;
+        float maxRows = (panel.bottom - 18 * dp - top) / (th + gap);
+        int firstRow = 0;
+        int focusRow = focus / cols;
+        if (rows > maxRows) firstRow = Math.max(0, Math.min(focusRow - (int) maxRows + 1, rows - (int) maxRows));
+
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < items.size(); i++) {
+                boolean f = i == focus;
+                if ((pass == 0) == f) continue;
+                int row = i / cols - firstRow, col = i % cols;
+                if (row < 0 || row >= (int) maxRows) continue;
+                // último item sozinho na grade ocupa a linha inteira
+                boolean full = !listMode && i == items.size() - 1 && items.size() % 2 == 1;
+                float lx = x + col * (tw + gap);
+                r.set(lx, top + row * (th + gap), full ? x + 2 * tw + gap : lx + tw, top + row * (th + gap) + th);
+                drawTile(c, items.get(i), r, f, dark);
+            }
+        }
+    }
+
+    private void drawTile(Canvas c, Item it, RectF r, boolean focused, boolean dark) {
+        c.save();
+        if (focused) c.scale(1.04f, 1.04f, r.centerX(), r.centerY());
+        fill.setShadowLayer(focused ? 14 * dp : 0, 0, focused ? 6 * dp : 0, 0x40141932);
+        fill.setColor(focused ? 0xFFFFFFFF : (dark ? 0x1AFFFFFF : 0x9EFFFFFF));
+        c.drawRoundRect(r, 14 * dp, 14 * dp, fill);
+        fill.clearShadowLayer();
+        float cx = r.left + 26 * dp, cy = r.centerY();
+        fill.setColor(it.on ? 0xFF1F6BFF : (focused || !dark ? 0xFFE9ECF3 : 0x26FFFFFF));
+        c.drawCircle(cx, cy, 14 * dp, fill);
+        int iconColor = it.on ? 0xFFFFFFFF : (focused || !dark ? 0xFF1C2233 : 0xFFFFFFFF);
+        icons.draw(c, it.icon, cx, cy, 16 * dp, iconColor);
+        int ink = focused || !dark ? 0xFF121829 : 0xFFFFFFFF, soft = focused || !dark ? 0x8C121829 : 0x99FFFFFF;
+        float tx = cx + 24 * dp;
+        text.setTypeface(tBold); text.setTextSize(13.5f * dp); text.setColor(ink);
+        boolean hasSub = it.sub != null && !it.sub.isEmpty();
+        c.drawText(ellipsize(it.title, r.right - tx - 10 * dp), tx, hasSub ? cy - 1 * dp : cy + 5 * dp, text);
+        if (hasSub) {
+            text.setTypeface(tMedium); text.setTextSize(11 * dp); text.setColor(soft);
+            c.drawText(ellipsize(it.sub, r.right - tx - 10 * dp), tx, cy + 14 * dp, text);
+        }
+        c.restore();
+    }
+
+    private String ellipsize(String s, float max) {
+        if (text.measureText(s) <= max) return s;
+        while (s.length() > 1 && text.measureText(s + "…") > max) s = s.substring(0, s.length() - 1);
+        return s + "…";
+    }
+}

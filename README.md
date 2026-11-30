@@ -13,7 +13,7 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 
 | Medida (Mi TV Stick) | Prisma | Meta |
 |---|---|---|
-| Tamanho do APK | **153 KB** | até 1 MB |
+| Tamanho do APK | **161 KB** | até 1 MB |
 | Memória em uso | **~22–33 MB** | até 45 MB |
 | Abrir pelo botão Home | **~15–40 ms** | até 1 s |
 | Quadro da animação de foco da dock | **~5 ms** (antes 53 ms) | até 20 ms |
@@ -46,7 +46,21 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 
 ## Instalar
 
-Precisa de um PC com Windows, o [ADB](https://developer.android.com/tools/releases/platform-tools) e a **depuração** ligada na TV (Opções do desenvolvedor).
+Precisa de um PC com Windows, o [ADB](https://developer.android.com/tools/releases/platform-tools) e a **depuração** ligada na TV (Opções do desenvolvedor). O PC e a TV têm que estar na mesma rede. Na primeira vez, a TV pergunta se permite a depuração: aceite.
+
+### Jeito rápido (sem montar nada)
+
+1. Baixe o **`prisma-0.1.0.apk`** na página de [versões (Releases)](https://github.com/lora-dev-2/prisma/releases/latest).
+2. Baixe este repositório em **Code → Download ZIP** e descompacte (os scripts ficam na pasta `scripts`).
+3. Na pasta descompactada, rode (troque pelo IP da sua TV e pelo caminho onde salvou o APK):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Aparelho 192.168.0.10 -Apk "$HOME\Downloads\prisma-0.1.0.apk" -Teclas
+```
+
+O script instala a Prisma, deixa ela como **Início**, liga o protetor de tela e anota o que mudou, para dar para voltar depois (veja abaixo). O IP da TV fica em Configurações → Rede.
+
+### Montando o APK você mesmo
 
 ```powershell
 # 1. montar o APK (JDK 17+ e Android SDK: build-tools 35, platform 34)

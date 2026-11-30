@@ -2,19 +2,31 @@ package app.prisma.tv;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
 import android.widget.FrameLayout;
 
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
+import app.prisma.tv.core.DockModel;
 import app.prisma.tv.core.Theme;
 import app.prisma.tv.core.ThemeMode;
 import app.prisma.tv.core.ThemeRule;
@@ -28,6 +40,7 @@ public class HomeActivity extends Activity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private HomeView home;
+    private DockView dock;
     private Weather weather;
     private Wallpaper current;
     private Bitmap blurred;
@@ -57,6 +70,12 @@ public class HomeActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         home = new HomeView(this);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
+        dock = new DockView(this, home.glass);
+        root.addView(dock, new FrameLayout.LayoutParams(-1, -1));
+        dock.setListener(new DockView.Listener() {
+            @Override public void onOpen(String pkg) { openApp(pkg); }
+            @Override public void onOptions(String pkg) { showAppOptions(pkg); }
+        });
         setContentView(root);
         weather = WeatherParser.parse(prefs().getString("weather_json", null));
         home.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -68,6 +87,7 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        loadDock();
         home.setWeather(weather, city);
         ui.removeCallbacks(tick);
         tick.run();
@@ -98,6 +118,119 @@ public class HomeActivity extends Activity {
 
     private SharedPreferences prefs() { return getSharedPreferences("prisma", MODE_PRIVATE); }
 
+    // ---------------- dock ----------------
+
+    /** Padrão: os apps de vídeo/música mais comuns que estiverem instalados, nesta ordem. */
+    private static final String[] DEFAULT_DOCK = { "com.netflix.ninja", "com.google.android.youtube.tv",
+            "com.globo.globotv", "com.disney.disneyplus", "com.spotify.tv.android" };
+
+    private DockModel dockModel;
+
+    private Set<String> installedLaunchable() {
+        Set<String> s = new HashSet<>();
+        PackageManager pm = getPackageManager();
+        for (String cat : new String[] { Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER }) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+            for (ResolveInfo ri : pm.queryIntentActivities(i, 0)) s.add(ri.activityInfo.packageName);
+        }
+        s.remove(getPackageName());
+        return s;
+    }
+
+    private void loadDock() {
+        Set<String> installed = installedLaunchable();
+        String saved = prefs().getString("dock", null);
+        if (saved == null) {
+            List<String> d = new ArrayList<>();
+            for (String p : DEFAULT_DOCK) if (installed.contains(p)) d.add(p);
+            dockModel = new DockModel(d, new HashSet<>());
+        } else {
+            dockModel = DockModel.decode(saved);
+        }
+        dockModel.prune(installed);
+        saveDock();
+    }
+
+    private void saveDock() {
+        prefs().edit().putString("dock", dockModel.encode()).apply();
+        dock.setApps(dockModel.visible());
+    }
+
+    private void openApp(String pkg) {
+        Intent i = Banners.launchIntent(getPackageManager(), pkg);
+        if (i == null) return;
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception ignored) { }
+    }
+
+    private void showAppOptions(String pkg) {
+        String[] items = { "Mover para a esquerda", "Mover para a direita", "Tirar da dock", "Esconder app",
+                "Informações do app" };
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(new Banners(this).label(pkg))
+                .setItems(items, (dlg, which) -> {
+                    switch (which) {
+                        case 0: dockModel.moveLeft(pkg); dock.move(-1); break;
+                        case 1: dockModel.moveRight(pkg); dock.move(+1); break;
+                        case 2: dockModel.remove(pkg); break;
+                        case 3: dockModel.hide(pkg); break;
+                        default:
+                            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            return;
+                    }
+                    saveDock();
+                })
+                .show();
+    }
+
+    // ---------------- controle remoto ----------------
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
+        int k = e.getKeyCode();
+        boolean inDock = dock.isActive();
+        switch (k) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (inDock) dock.move(-1); else focusTop(home.focusedButton == 1 && home.hasInputsButton() ? 0 : home.focusedButton);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (inDock) dock.move(+1); else focusTop(1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (inDock) { dock.setActive(false); focusTop(1); }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (!inDock) { home.focusedButton = -1; home.invalidate(); dock.setActive(true); }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (e.getRepeatCount() > 0) return true;
+                if (inDock) dock.click(); else onTopButton(home.focusedButton);
+                return true;
+            case KeyEvent.KEYCODE_MENU:
+                if (inDock) dock.options();
+                return true;
+            default:
+                return super.dispatchKeyEvent(e);
+        }
+    }
+
+    @Override
+    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER && dock.isActive()) { dock.options(); return true; }
+        return super.onKeyLongPress(keyCode, event);
+    }
+
+    private void focusTop(int which) {
+        home.focusedButton = which;
+        home.invalidate();
+        if (dock.sounds) home.playSoundEffect(SoundEffectConstants.NAVIGATION_RIGHT);
+    }
+
+    /** Botões de cima: 0 entradas, 1 Central de Controle (Tarefa 7). */
+    private void onTopButton(int which) { }
+
     /** Escolhe o fundo pelo tema; só refaz o desfoque quando o fundo muda. */
     private void applyTheme() {
         if (home.getWidth() == 0) return;
@@ -110,6 +243,7 @@ public class HomeActivity extends Activity {
         blurred = Wallpapers.blurred(wp, home.getWidth(), home.getHeight());
         current = wp;
         home.setBackdrop(wp, blurred);
+        dock.invalidate();
         if (old != null) old.recycle();
     }
 

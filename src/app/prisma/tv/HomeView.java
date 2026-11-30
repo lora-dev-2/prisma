@@ -79,6 +79,8 @@ final class HomeView extends View {
 
     Wallpaper wallpaper() { return wallpaper; }
 
+    boolean hasInputsButton() { return hasInputs; }
+
     void setWeather(Weather w, String cityName) { weather = w; city = cityName == null ? "" : cityName; invalidate(); }
 
     void setStatus(boolean wifi, boolean bt, long ramMb, boolean inputs) {

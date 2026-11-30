@@ -272,6 +272,11 @@ public class HomeActivity extends Activity {
         home.showWeather = cfg.showWeather;
         home.showStatus = cfg.showStatus;
         home.showRam = cfg.showRam;
+        home.showForecast = cfg.showForecast;
+        home.forecastDays = "DAYS".equals(cfg.forecastMode);
+        home.showNowPlaying = cfg.showNowPlaying;
+        home.cardScale = cfg.cardSize;
+        home.dockMiddle = "MIDDLE".equals(cfg.dockPos);
         dock.animations = cfg.animations;
         dock.sounds = cfg.sounds;
         dock.prismEdge = cfg.prismEdge;
@@ -308,6 +313,7 @@ public class HomeActivity extends Activity {
 
     private void refreshStatus() {
         home.setStatus(Status.wifiOn(this), Status.bluetoothOn(), Status.ramFreeMb(this), hasInputs);
+        home.nowPlaying = cfg.showNowPlaying ? NowPlaying.current(this) : null;
     }
 
     /** Clima: no máximo a cada 30 min, e só com a tela visível. */

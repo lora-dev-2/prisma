@@ -33,6 +33,12 @@ final class HomeView extends View {
     float glassStrength = 1f;
     boolean prismEdge = true;
     boolean showDate = true, showWeather = true, showStatus = true, showRam = false;
+    boolean showForecast = true, forecastDays = false, showNowPlaying = false;
+    /** Para alinhar a previsão logo acima da dock. */
+    float cardScale = 1f;
+    boolean dockMiddle = false;
+    /** {app, título, pacote} ou null. */
+    String[] nowPlaying;
 
     // ---- dados ----
     private Wallpaper wallpaper = Wallpaper.PRISMA_LIGHT;
@@ -158,6 +164,57 @@ final class HomeView extends View {
         // ---- relógio ----
         String time = ClockText.format(now.getHour(), now.getMinute(), now.getSecond(), h24, seconds);
         drawClock(c, time, w, left, infoBase, dark, ink);
+
+        // ---- previsão (esquerda) e tocando agora (direita), na mesma linha, logo acima da dock ----
+        if (!dockMiddle) {
+            float cardH = 68 * dp;
+            float dockTop = h - 30 * dp - (120 * dp * cardScale * 9f / 16f + 20 * dp);
+            float rowBottom = dockTop - 20 * dp, rowTop = rowBottom - cardH;
+            if (showForecast && weather != null) drawForecast(c, left, rowTop, cardH, dark, ink, soft);
+            if (showNowPlaying && nowPlaying != null) drawNowPlaying(c, right, rowTop, cardH, dark, ink, soft);
+        }
+    }
+
+    private void drawForecast(Canvas c, float left, float top, float h, boolean dark, int ink, int soft) {
+        float cw = 52 * dp, gap = 8 * dp, x = left;
+        int n = forecastDays ? Math.min(4, weather.days.size() - 1) : Math.min(5, weather.hours.size() - 1);
+        for (int i = 0; i < n; i++) {
+            String label; int temp; int code;
+            if (forecastDays) { Weather.Day d = weather.days.get(i + 1); label = d.weekday; temp = d.max; code = d.code; }
+            else { Weather.Hour hr = weather.hours.get(i + 1); label = hr.hour + "h"; temp = hr.temp; code = hr.code; }
+            tmp.set(x, top, x + cw, top + h);
+            glass.draw(c, tmp, 12 * dp, 0, 0, glassStrength);
+            float cx = tmp.centerX();
+            text.setTypeface(tMedium); text.setTextSize(12.5f * dp); text.setColor(soft);
+            c.drawText(label, cx - text.measureText(label) / 2, top + 18 * dp, text);
+            text.setTypeface(tBold); text.setTextSize(14.5f * dp); text.setColor(ink);
+            String t = temp + "°";
+            c.drawText(t, cx - text.measureText(t) / 2 + 2 * dp, top + 38 * dp, text);
+            icons.draw(c, WeatherCodes.icon(code, true), cx, top + 53 * dp, 14 * dp, soft);
+            x += cw + gap;
+        }
+    }
+
+    private void drawNowPlaying(Canvas c, float right, float top, float h, boolean dark, int ink, int soft) {
+        text.setTypeface(tBold); text.setTextSize(13.5f * dp);
+        String line1 = "Tocando agora";
+        String line2 = nowPlaying[1].isEmpty() ? nowPlaying[0] : nowPlaying[0] + " · " + nowPlaying[1];
+        text.setTypeface(tMedium); text.setTextSize(11.5f * dp);
+        float textW = Math.min(260 * dp, Math.max(text.measureText(line2), 120 * dp));
+        float w = 16 * dp + 40 * dp + 12 * dp + textW + 16 * dp;
+        tmp.set(right - w, top, right, top + h);
+        glass.draw(c, tmp, 14 * dp, 0, 0, glassStrength);
+        // ícone do app
+        float ix = tmp.left + 16 * dp, iy = tmp.centerY() - 20 * dp;
+        android.graphics.drawable.Drawable icon = null;
+        try { icon = getContext().getPackageManager().getApplicationIcon(nowPlaying[2]); } catch (Exception ignored) { }
+        if (icon != null) { icon.setBounds((int) ix, (int) iy, (int) (ix + 40 * dp), (int) (iy + 40 * dp)); icon.draw(c); }
+        float tx = ix + 52 * dp;
+        text.setTypeface(tBold); text.setTextSize(13.5f * dp); text.setColor(ink);
+        c.drawText(line1, tx, tmp.centerY() - 2 * dp, text);
+        text.setTypeface(tMedium); text.setTextSize(11.5f * dp); text.setColor(soft);
+        while (text.measureText(line2) > textW && line2.length() > 2) line2 = line2.substring(0, line2.length() - 2);
+        c.drawText(line2, tx, tmp.centerY() + 14 * dp, text);
     }
 
     private void drawClock(Canvas c, String time, int w, float left, float infoBase, boolean dark, int ink) {

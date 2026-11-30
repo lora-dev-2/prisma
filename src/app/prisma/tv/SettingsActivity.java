@@ -433,8 +433,20 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Liga/desliga o serviço de "tocando agora" (Tarefa 9). */
+    /** Liga/desliga o serviço de "tocando agora" e avisa se falta liberar o acesso. */
     static final class NowPlayingGate {
-        static void apply(Context c, boolean on) { }
+        static void apply(Activity a, boolean on) {
+            NowPlaying.setEnabled(a, on);
+            if (!on || NowPlaying.allowed(a)) return;
+            Intent i = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+            if (i.resolveActivity(a.getPackageManager()) != null) {
+                try { a.startActivity(i); return; } catch (Exception ignored) { }
+            }
+            new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Tocando agora")
+                    .setMessage("Esta TV não tem a tela de \"acesso a notificações\". Libere pelo PC:\n\n"
+                            + "scripts\\instalar.ps1 -Aparelho <IP> -TocandoAgora")
+                    .setPositiveButton("OK", null).show();
+        }
     }
 }

@@ -17,8 +17,9 @@ $inicio = HomeNow $dev
 Check ($inicio -eq $HOME_ACT) "Inicio padrao = $inicio"
 
 $homes = Sh $dev 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME' | Where-Object { $_ -match '/' } | ForEach-Object { $_.Trim() }
-$others = $homes | Where-Object { $_ -ne $HOME_ACT }
-Check ($others.Count -ge 1) "Tela inicial de reserva: $($others -join ', ')"
+$others = @($homes | Where-Object { $_ -ne $HOME_ACT -and $_ -notlike '*FallbackHome' })
+if ($others.Count -ge 1) { Write-Host "OK     Tela inicial de reserva na TV: $($others -join ', ')" }
+else { Write-Host 'AVISO  Sem tela inicial de reserva na TV (so a tela preta do sistema). Para voltar: scripts\trocar-inicio.ps1 -Para Antiga' }
 
 # tempo para abrir com o botão Home
 $w = Sh $dev "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME"

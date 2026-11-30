@@ -6,6 +6,12 @@ $dev = Dev $Aparelho
 Connect-Tv $dev
 $state = StateFile $dev
 & "$PSScriptRoot\trocar-inicio.ps1" -Aparelho $Aparelho -Para Antiga
+$agora = HomeNow $dev
+if ($agora -like "$PKG*" -or $agora -like '*FallbackHome') {
+    Write-Host "PAROU: a tela antiga nao voltou (Inicio = $agora). A Prisma NAO foi desinstalada, para a TV nao ficar sem Inicio."
+    Write-Host 'Reative a tela inicial de fabrica (ex.: adb shell pm enable com.google.android.tvlauncher) e rode de novo.'
+    exit 1
+}
 
 $saver = 'com.google.android.backdrop/com.google.android.backdrop.Backdrop'
 if (Test-Path $state) {
@@ -19,7 +25,7 @@ Sh $dev "settings put secure screensaver_components $saver" | Out-Null
 $cur = (Sh $dev 'settings get secure enabled_accessibility_services').Trim()
 if ($cur -and $cur -ne 'null') {
     $rest = ($cur -split ':' | Where-Object { $_ -notlike "$PKG/*" }) -join ':'
-    if ($rest) { Sh $dev "settings put secure enabled_accessibility_services $rest" | Out-Null }
+    if ($rest) { Sh $dev "settings put secure enabled_accessibility_services '$rest'" | Out-Null }
     else { Sh $dev 'settings delete secure enabled_accessibility_services' | Out-Null }
 }
 

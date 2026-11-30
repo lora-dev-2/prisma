@@ -11,4 +11,12 @@ public final class FontPick {
         if (!"CUSTOM".equals(mode) || !fileExists) return "INTER";
         return fileSize >= MIN && fileSize <= MAX ? "CUSTOM" : "INTER";
     }
+
+    /**
+     * Depois de carregar: no Android 8–9, um arquivo corrompido não dá erro e vira a fonte padrão do
+     * sistema (Typeface.DEFAULT). Nesse caso a Prisma volta para a Inter.
+     */
+    public static String afterLoad(boolean loadedIsSystemDefault) {
+        return loadedIsSystemDefault ? "INTER" : "CUSTOM";
+    }
 }

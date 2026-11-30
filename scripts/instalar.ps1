@@ -16,6 +16,7 @@ if (-not (Test-Path $Apk)) { Write-Host "APK nao encontrado: $Apk (rode scripts\
 
 Write-Host '1) Instalando a Prisma...'
 adb -s $dev install -r $Apk
+if ($LASTEXITCODE -ne 0 -or -not (Sh $dev "pm path $PKG")) { Write-Host 'FALHA: a Prisma nao instalou. Nada foi mudado na TV.'; exit 1 }
 
 # Free My TV: precisa estar no modo "Original" antes (senão ele toma o Início de volta ao ligar)
 if (Sh $dev "pm list packages io.freemytv") {
@@ -26,15 +27,23 @@ if (Sh $dev "pm list packages io.freemytv") {
 }
 
 # Guarda o estado anterior para poder reverter
+# Guarda o estado ANTERIOR à Prisma só na primeira instalação (rodar de novo não apaga o que precisa para reverter)
 $state = StateFile $dev
-$prevHome = HomeNow $dev
-$prevSaver = (Sh $dev 'settings get secure screensaver_components').Trim()
-"home=$prevHome", "saver=$prevSaver" | Set-Content $state
+if (-not (Test-Path $state)) {
+    $prevHome = HomeNow $dev
+    $prevSaver = (Sh $dev 'settings get secure screensaver_components').Trim()
+    if ($prevHome -notlike "$PKG*") { "home=$prevHome" | Add-Content $state }
+    if ($prevSaver -notlike "$PKG*") { "saver=$prevSaver" | Add-Content $state }
+}
 
 Write-Host '2) Desativando as telas iniciais de fabrica (ficam so desativadas)...'
 foreach ($p in $STOCK_LAUNCHERS) {
     $enabled = Sh $dev "pm list packages -e $p" | Where-Object { $_ -eq "package:$p" }
-    if ($enabled) { Sh $dev "pm disable-user --user 0 $p" | Out-Null; "disabled=$p" | Add-Content $state; "   $p" }
+    if ($enabled) {
+        Sh $dev "pm disable-user --user 0 $p" | Out-Null
+        if (-not ((Test-Path $state) -and (Select-String -Path $state -SimpleMatch "disabled=$p" -Quiet))) { "disabled=$p" | Add-Content $state }
+        "   $p"
+    }
 }
 
 Write-Host '3) Prisma como Inicio e como protetor de tela...'
@@ -51,7 +60,7 @@ if ($Teclas) {
     $cur = (Sh $dev 'settings get secure enabled_accessibility_services').Trim()
     $me = "$PKG/$PKG.PrismaKeys"
     if ($cur -eq 'null' -or -not $cur) { $new = $me } elseif ($cur -notlike "*$me*") { $new = "$cur`:$me" } else { $new = $cur }
-    Sh $dev "settings put secure enabled_accessibility_services $new" | Out-Null
+    Sh $dev "settings put secure enabled_accessibility_services '$new'" | Out-Null
     Sh $dev 'settings put secure accessibility_enabled 1' | Out-Null
 }
 

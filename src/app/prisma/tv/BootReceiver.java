@@ -13,6 +13,8 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
         if (!Prefs.load(c).bootToHome) return;
+        // a Prisma já apareceu como Início: não reabrir por cima de um app que o usuário já abriu
+        if (HomeActivity.resumedSinceBoot) return;
         Intent home = new Intent(c, HomeActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try { c.startActivity(home); } catch (Exception ignored) { }

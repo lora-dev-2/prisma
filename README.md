@@ -68,7 +68,7 @@ powershell -File scripts\trocar-inicio.ps1 -Aparelho 192.168.0.10 -Para Antiga
 powershell -File scripts\reverter.ps1 -Aparelho 192.168.0.10
 ```
 
-Pela própria TV, a Central de Controle tem **"Tela antiga"**, que abre outra tela inicial instalada.
+Pela própria TV, a Central de Controle tem **"Tela antiga"**, que abre outra tela inicial instalada. Em aparelhos onde a instalação precisou desativar a tela de fábrica (ex.: Mi TV Stick), não sobra outra tela na TV: a volta é **pelo PC**, com `trocar-inicio.ps1 -Para Antiga`. O `instalar.ps1` guarda o estado de antes só na primeira vez, então rodar de novo não apaga o caminho de volta; o `reverter.ps1` só desinstala depois de confirmar que a tela antiga voltou.
 
 ## Fonte personalizada (opcional)
 

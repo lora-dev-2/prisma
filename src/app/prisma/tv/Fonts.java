@@ -32,7 +32,10 @@ final class Fonts {
         if ("CUSTOM".equals(FontPick.choose(cfg.font, f != null, f != null ? f.length() : 0))) {
             try {
                 Typeface t = Typeface.createFromFile(f);
-                return new Fonts(t, t, Typeface.create(t, Typeface.BOLD), Typeface.create(t, Typeface.BOLD));
+                boolean bad = t == null || t == Typeface.DEFAULT || t.equals(Typeface.DEFAULT);
+                if ("CUSTOM".equals(FontPick.afterLoad(bad))) {
+                    return new Fonts(t, t, Typeface.create(t, Typeface.BOLD), Typeface.create(t, Typeface.BOLD));
+                }
             } catch (RuntimeException ignored) {
                 // arquivo inválido: segue com a Inter
             }

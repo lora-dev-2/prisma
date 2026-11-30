@@ -33,6 +33,7 @@ import app.prisma.tv.core.ThemeMode;
 import app.prisma.tv.core.ThemeRule;
 import app.prisma.tv.core.Wallpaper;
 import app.prisma.tv.core.Weather;
+import app.prisma.tv.core.WeatherAge;
 import app.prisma.tv.core.WeatherParser;
 
 /** Tela inicial da Prisma. */
@@ -51,13 +52,18 @@ public class HomeActivity extends Activity {
     private Bitmap blurred;
     private boolean visible;
 
-    private Config cfg = new Config();
+    private Config cfg;
+    private long weatherAt;
+    private boolean fetching;
+    /** A tela inicial já apareceu desde que o processo começou (o BootReceiver não a reabre por cima de um app). */
+    static volatile boolean resumedSinceBoot;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!visible) return;
             applyTheme();
             refreshStatus();
+            showWeather();
             home.invalidate();
             long now = System.currentTimeMillis();
             long step = home.seconds ? 1000 : 60_000;
@@ -85,7 +91,9 @@ public class HomeActivity extends Activity {
         });
         setContentView(root);
         hasInputs = Status.hasInputs(this);
+        cfg = Prefs.load(this);
         weather = WeatherParser.parse(prefs().getString("weather_json", null));
+        weatherAt = prefs().getLong("weather_at", 0);
         home.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) { current = null; applyTheme(); }
         });
@@ -95,9 +103,10 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        resumedSinceBoot = true;
         applyConfig();
         loadDock();
-        home.setWeather(weather, cfg.city);
+        showWeather();
         ui.removeCallbacks(tick);
         tick.run();
         maybeFetchWeather();
@@ -209,8 +218,14 @@ public class HomeActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (panel.isOpen() && panel.onKey(e)) return true;
-        if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         int k = e.getKeyCode();
+        boolean ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        // OK: abre ao SOLTAR; segurado (repetição) abre as opções do app em vez de abrir o app
+        if (ok && e.getAction() == KeyEvent.ACTION_UP) {
+            if (okPending) { okPending = false; if (dock.isActive()) dock.click(); else onTopButton(home.focusedButton); }
+            return true;
+        }
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         boolean inDock = dock.isActive();
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
@@ -226,8 +241,8 @@ public class HomeActivity extends Activity {
                 if (!inDock) { home.focusedButton = -1; home.invalidate(); dock.setActive(true); }
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                if (e.getRepeatCount() > 0) return true;
-                if (inDock) dock.click(); else onTopButton(home.focusedButton);
+                if (e.getRepeatCount() == 0) { okPending = true; return true; }
+                if (e.getRepeatCount() == 1 && okPending) { okPending = false; if (inDock) dock.options(); }
                 return true;
             case KeyEvent.KEYCODE_MENU:
                 if (inDock) dock.options();
@@ -237,11 +252,7 @@ public class HomeActivity extends Activity {
         }
     }
 
-    @Override
-    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER && dock.isActive()) { dock.options(); return true; }
-        return super.onKeyLongPress(keyCode, event);
-    }
+    private boolean okPending;
 
     private void focusTop(int which) {
         home.focusedButton = which;
@@ -320,17 +331,26 @@ public class HomeActivity extends Activity {
     }
 
     /** Clima: no máximo a cada 30 min, e só com a tela visível. */
+    /** Mostra o clima só se for recente; o antigo some (mas o nascer/pôr do sol dele ainda vale para o tema). */
+    private void showWeather() {
+        home.setWeather(WeatherAge.showable(weatherAt, System.currentTimeMillis()) ? weather : null, cfg.city);
+    }
+
     private void maybeFetchWeather() {
         long last = prefs().getLong("weather_at", 0);
-        if (System.currentTimeMillis() - last < WEATHER_EVERY_MS && weather != null) return;
+        if (fetching || (System.currentTimeMillis() - last < WEATHER_EVERY_MS && weather != null)) return;
+        fetching = true;
         new Thread(() -> {
             String json = WeatherClient.fetch(cfg.lat, cfg.lon);
             Weather w = WeatherParser.parse(json);
-            if (w == null) return;
-            prefs().edit().putString("weather_json", json).putLong("weather_at", System.currentTimeMillis()).apply();
+            long now = System.currentTimeMillis();
+            if (w != null) prefs().edit().putString("weather_json", json).putLong("weather_at", now).apply();
             ui.post(() -> {
+                fetching = false;
+                if (w == null) { showWeather(); return; }
                 weather = w;
-                home.setWeather(w, cfg.city);
+                weatherAt = now;
+                showWeather();
                 applyTheme();
             });
         }, "prisma-clima").start();

@@ -36,7 +36,8 @@ public class PrismaDream extends DreamService {
         setInteractive(false);
         setFullscreen(true);
         view = new DreamView(this, Prefs.load(this),
-                WeatherParser.parse(Prefs.sp(this).getString("weather_json", null)));
+                app.prisma.tv.core.WeatherAge.showable(Prefs.sp(this).getLong("weather_at", 0), System.currentTimeMillis())
+                        ? WeatherParser.parse(Prefs.sp(this).getString("weather_json", null)) : null);
         setContentView(view);
     }
 

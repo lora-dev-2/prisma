@@ -276,6 +276,7 @@ public class SettingsActivity extends Activity {
                 }
             } catch (Exception ignored) { }
             ui.post(() -> {
+                if (isFinishing() || isDestroyed()) return; // saiu dos ajustes durante a busca
                 if (labels.isEmpty()) {
                     new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                             .setMessage("Nenhuma cidade encontrada (ou sem internet).").setPositiveButton("OK", null).show();

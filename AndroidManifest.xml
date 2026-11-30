@@ -46,6 +46,18 @@
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|density" />
 
+        <!-- Protetor de tela da Prisma -->
+        <service
+            android:name=".PrismaDream"
+            android:exported="true"
+            android:label="Prisma"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- "Tocando agora": desligado até o usuário ativar nos ajustes -->
         <service
             android:name=".NowPlaying"

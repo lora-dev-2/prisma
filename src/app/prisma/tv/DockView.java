@@ -156,7 +156,7 @@ final class DockView extends View {
         if (apps.isEmpty()) return;
         int w = getWidth(), h = getHeight();
         float cw = 120 * dp * cardScale, ch = cw * 9f / 16f, gap = 10 * dp, pad = 10 * dp;
-        float maxW = w - 80 * dp;
+        float maxW = w - 2 * Ui.SAFE_H * dp;
         float content = apps.size() * cw + (apps.size() - 1) * gap;
         float barW = Math.min(maxW, content + 2 * pad), barH = ch + 2 * pad;
         float barLeft = (w - barW) / 2f;

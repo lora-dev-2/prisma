@@ -212,25 +212,24 @@ public class HomeActivity extends Activity {
         try { startActivity(i); } catch (Exception ignored) { }
     }
 
+    /** Opções de um app da dock, no mesmo vidro da Central (antes era a caixa cinza do Android). */
     private void showAppOptions(String pkg) {
-        String[] items = { "Mover para a esquerda", "Mover para a direita", "Tirar da dock", "Esconder app",
-                "Informações do app" };
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(new Banners(this).label(pkg))
-                .setItems(items, (dlg, which) -> {
-                    switch (which) {
-                        case 0: dockModel.moveLeft(pkg); dock.move(-1); break;
-                        case 1: dockModel.moveRight(pkg); dock.move(+1); break;
-                        case 2: dockModel.remove(pkg); break;
-                        case 3: dockModel.hide(pkg); break;
-                        default:
-                            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                            return;
-                    }
-                    saveDock();
-                })
-                .show();
+        List<String> shown = dockModel.visible();
+        int pos = shown.indexOf(pkg);
+        boolean first = pos <= 0, last = pos < 0 || pos == shown.size() - 1;
+        List<ControlPanel.Item> opts = new ArrayList<>();
+        opts.add(new ControlPanel.Item('<', "Mover para a esquerda", first ? "Já é o primeiro" : null, false,
+                first ? null : () -> { dockModel.moveLeft(pkg); dock.move(-1); saveDock(); panel.close(); }));
+        opts.add(new ControlPanel.Item('>', "Mover para a direita", last ? "Já é o último" : null, false,
+                last ? null : () -> { dockModel.moveRight(pkg); dock.move(+1); saveDock(); panel.close(); }));
+        opts.add(new ControlPanel.Item('-', "Tirar da dock", "Continua instalado; volta pelos Ajustes", false,
+                () -> { dockModel.remove(pkg); saveDock(); panel.close(); }));
+        opts.add(new ControlPanel.Item('o', "Esconder app", "Some da dock e da lista de apps", false,
+                () -> { dockModel.hide(pkg); saveDock(); panel.close(); }));
+        opts.add(new ControlPanel.Item('j', "Informações do app", "Armazenamento, permissões, desinstalar", false,
+                () -> { panel.close(); startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }));
+        panel.openList(new Banners(this).label(pkg), "Opções do app", opts);
     }
 
     // ---------------- controle remoto ----------------
@@ -275,6 +274,8 @@ public class HomeActivity extends Activity {
     private boolean okPending;
 
     private void behindPanel(int mode) {
+        home.hideFocus = mode != android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES;
+        home.invalidate();
         home.setImportantForAccessibility(mode);
         dock.setImportantForAccessibility(mode);
     }

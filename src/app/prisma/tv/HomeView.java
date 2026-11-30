@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 
 import app.prisma.tv.core.ClockText;
 import app.prisma.tv.core.GlassClock;
+import app.prisma.tv.core.Palette;
 import app.prisma.tv.core.Spoken;
 import app.prisma.tv.core.Wallpaper;
 import app.prisma.tv.core.Weather;
@@ -52,10 +53,14 @@ final class HomeView extends View {
     private long ramFreeMb = -1;
     /** -1 nenhum; 0 entradas; 1 central de controle. */
     int focusedButton = -1;
+    /** Com a Central aberta por cima, o botão de trás não mostra foco (o anel aparecia na quina do painel). */
+    boolean hideFocus;
 
     final Glass glass;
     private final Icons icons = new Icons();
     private final float dp;
+    /** Tamanho de fonte do sistema (0,85–1,3). */
+    private final float fs;
     private Typeface tLight, tMedium, tBold, tHeavy;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint clockFill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -68,6 +73,7 @@ final class HomeView extends View {
     HomeView(Context c) {
         super(c);
         dp = c.getResources().getDisplayMetrics().density;
+        fs = Ui.fontScale(c);
         glass = new Glass(dp);
         tLight = c.getResources().getFont(R.font.inter_extralight);
         tMedium = c.getResources().getFont(R.font.inter_medium);
@@ -161,18 +167,18 @@ final class HomeView extends View {
         boolean dark = wallpaper.dark;
         Wallpapers.draw(c, wallpaper, w, h);
 
-        float left = 40 * dp, right = w - 40 * dp, top = 30 * dp;
-        int ink = dark ? 0xFFFFFFFF : 0xFF0D1220;
-        int soft = dark ? 0xB8FFFFFF : 0x9E191E2D;
+        float left = Ui.SAFE_H * dp, right = w - Ui.SAFE_H * dp, top = 30 * dp;
+        int ink = Palette.ink(dark);
+        int soft = Palette.soft(dark);
 
         // ---- botões redondos (topo direito) ----
         float d = 42 * dp, gap = 11 * dp;
         controlButton.set(right - d, top, right, top + d);
-        roundButton(c, controlButton, 'g', focusedButton == 1, dark);
+        roundButton(c, controlButton, 'g', focusedButton == 1 && !hideFocus, dark);
         float statusRight = controlButton.left - gap;
         if (hasInputs) {
             inputsButton.set(controlButton.left - gap - d, top, controlButton.left - gap, top + d);
-            roundButton(c, inputsButton, 'i', focusedButton == 0, dark);
+            roundButton(c, inputsButton, 'i', focusedButton == 0 && !hideFocus, dark);
             statusRight = inputsButton.left - gap;
         } else {
             inputsButton.setEmpty();
@@ -182,22 +188,23 @@ final class HomeView extends View {
         if (showStatus) {
             float cy = top + d / 2, x = statusRight - 6 * dp;
             text.setTypeface(tMedium);
-            text.setTextSize(12 * dp);
+            text.setTextSize(14 * dp * fs);
             text.setColor(soft);
             if (showRam && ramFreeMb >= 0) {
                 String s = "RAM livre " + ramFreeMb + " MB";
                 float tw = text.measureText(s);
-                c.drawText(s, x - tw, cy + 4.3f * dp, text);
-                x -= tw + 10 * dp;
+                c.drawText(s, x - tw, cy + 5f * dp * fs, text);
+                x -= tw + 12 * dp;
             }
-            if (btOn) { icons.draw(c, 'b', x - 8 * dp, cy, 16 * dp, soft); x -= 22 * dp; }
-            if (wifiOn) icons.draw(c, 'w', x - 8 * dp, cy, 16 * dp, soft);
+            float is = 18 * dp * fs;
+            if (btOn) { icons.draw(c, 'b', x - is / 2, cy, is, soft); x -= is + 6 * dp; }
+            if (wifiOn) icons.draw(c, 'w', x - is / 2, cy, is, soft);
         }
 
         // ---- linha de info: data · clima · cidade ----
         LocalDateTime now = LocalDateTime.now();
         text.setTypeface(tMedium);
-        text.setTextSize(19 * dp);
+        text.setTextSize(19 * dp * fs);
         text.setLetterSpacing(-0.01f);
         text.setColor(soft);
         float infoBase = 118 * dp; // como nas maquetes (prisma/docs/mockups/01)
@@ -208,6 +215,11 @@ final class HomeView extends View {
         float infoW = text.measureText(info.toString())
                 + (hasWeather ? text.measureText("  ·  " + wText) + 24 * dp : 0)
                 + (hasWeather && !city.isEmpty() ? text.measureText("  ·  " + city) : 0);
+        String cityShown = city;
+        if (infoW > right - left && hasWeather && !city.isEmpty()) { // fonte grande: a cidade sai antes de passar da borda
+            infoW -= text.measureText("  ·  " + city);
+            cityShown = "";
+        }
         float x = clockCenter ? (w - infoW) / 2 : left;
         c.drawText(info.toString(), x, infoBase, text);
         x += text.measureText(info.toString());
@@ -219,7 +231,7 @@ final class HomeView extends View {
             x += 24 * dp;
             c.drawText(wText, x, infoBase, text);
             x += text.measureText(wText);
-            if (!city.isEmpty()) c.drawText("  ·  " + city, x, infoBase, text);
+            if (!cityShown.isEmpty()) c.drawText("  ·  " + cityShown, x, infoBase, text);
         }
         text.setLetterSpacing(0f);
 
@@ -230,7 +242,7 @@ final class HomeView extends View {
 
         // ---- previsão (esquerda) e tocando agora (direita), na mesma linha, logo acima da dock ----
         if (!dockMiddle) {
-            float cardH = 68 * dp;
+            float cardH = 74 * dp * fs;
             float dockTop = h - 30 * dp - (120 * dp * cardScale * 9f / 16f + 20 * dp);
             float rowBottom = dockTop - 20 * dp, rowTop = rowBottom - cardH;
             if (showForecast && weather != null) drawForecast(c, left, rowTop, cardH, dark, ink, soft);
@@ -239,7 +251,7 @@ final class HomeView extends View {
     }
 
     private void drawForecast(Canvas c, float left, float top, float h, boolean dark, int ink, int soft) {
-        float cw = 52 * dp, gap = 8 * dp, x = left;
+        float cw = 58 * dp * fs, gap = 8 * dp, x = left;
         int n = forecastDays ? Math.min(4, weather.days.size() - 1) : Math.min(5, weather.hours.size() - 1);
         for (int i = 0; i < n; i++) {
             String label; int temp; int code;
@@ -248,21 +260,21 @@ final class HomeView extends View {
             tmp.set(x, top, x + cw, top + h);
             glass.draw(c, tmp, 12 * dp, 0, 0, glassStrength);
             float cx = tmp.centerX();
-            text.setTypeface(tMedium); text.setTextSize(12.5f * dp); text.setColor(soft);
-            c.drawText(label, cx - text.measureText(label) / 2, top + 18 * dp, text);
-            text.setTypeface(tBold); text.setTextSize(14.5f * dp); text.setColor(ink);
+            text.setTypeface(tMedium); text.setTextSize(14 * dp * fs); text.setColor(soft);
+            c.drawText(label, cx - text.measureText(label) / 2, top + 20 * dp * fs, text);
+            text.setTypeface(tBold); text.setTextSize(16 * dp * fs); text.setColor(ink);
             String t = temp + "°";
-            c.drawText(t, cx - text.measureText(t) / 2 + 2 * dp, top + 38 * dp, text);
-            icons.draw(c, WeatherCodes.icon(code, true), cx, top + 53 * dp, 14 * dp, soft);
+            c.drawText(t, cx - text.measureText(t) / 2 + 2 * dp, top + 42 * dp * fs, text);
+            icons.draw(c, WeatherCodes.icon(code, true), cx, top + 59 * dp * fs, 15 * dp * fs, soft);
             x += cw + gap;
         }
     }
 
     private void drawNowPlaying(Canvas c, float right, float top, float h, boolean dark, int ink, int soft) {
-        text.setTypeface(tBold); text.setTextSize(13.5f * dp);
+        text.setTypeface(tBold); text.setTextSize(15 * dp * fs);
         String line1 = "Tocando agora";
         String line2 = nowPlaying[1].isEmpty() ? nowPlaying[0] : nowPlaying[0] + " · " + nowPlaying[1];
-        text.setTypeface(tMedium); text.setTextSize(11.5f * dp);
+        text.setTypeface(tMedium); text.setTextSize(13 * dp * fs);
         float textW = Math.min(260 * dp, Math.max(text.measureText(line2), 120 * dp));
         float w = 16 * dp + 40 * dp + 12 * dp + textW + 16 * dp;
         tmp.set(right - w, top, right, top + h);
@@ -273,9 +285,9 @@ final class HomeView extends View {
         try { icon = getContext().getPackageManager().getApplicationIcon(nowPlaying[2]); } catch (Exception ignored) { }
         if (icon != null) { icon.setBounds((int) ix, (int) iy, (int) (ix + 40 * dp), (int) (iy + 40 * dp)); icon.draw(c); }
         float tx = ix + 52 * dp;
-        text.setTypeface(tBold); text.setTextSize(13.5f * dp); text.setColor(ink);
+        text.setTypeface(tBold); text.setTextSize(15 * dp * fs); text.setColor(ink);
         c.drawText(line1, tx, tmp.centerY() - 2 * dp, text);
-        text.setTypeface(tMedium); text.setTextSize(11.5f * dp); text.setColor(soft);
+        text.setTypeface(tMedium); text.setTextSize(13 * dp * fs); text.setColor(soft);
         while (text.measureText(line2) > textW && line2.length() > 2) line2 = line2.substring(0, line2.length() - 2);
         c.drawText(line2, tx, tmp.centerY() + 14 * dp, text);
     }

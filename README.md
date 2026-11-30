@@ -13,7 +13,7 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 
 | Medida (Mi TV Stick) | Prisma | Meta |
 |---|---|---|
-| Tamanho do APK | **161 KB** | até 1 MB |
+| Tamanho do APK | **165 KB** | até 1 MB |
 | Memória em uso | **~22–33 MB** | até 45 MB |
 | Abrir pelo botão Home | **~15–40 ms** | até 1 s |
 | Quadro da animação de foco da dock | **~5 ms** (antes 53 ms) | até 20 ms |

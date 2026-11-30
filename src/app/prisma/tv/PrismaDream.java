@@ -16,6 +16,7 @@ import java.util.Random;
 
 import app.prisma.tv.core.ClockText;
 import app.prisma.tv.core.Config;
+import app.prisma.tv.core.Palette;
 import app.prisma.tv.core.Theme;
 import app.prisma.tv.core.ThemeRule;
 import app.prisma.tv.core.Wallpaper;
@@ -50,7 +51,7 @@ public class PrismaDream extends DreamService {
     static final class DreamView extends View {
         private final Config cfg;
         private final Weather weather;
-        private final float dp;
+        private final float dp, fs;
         private final Typeface tLight, tHeavy, tMedium;
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private final Paint layer = new Paint();
@@ -67,6 +68,7 @@ public class PrismaDream extends DreamService {
             this.cfg = cfg;
             this.weather = w;
             dp = c.getResources().getDisplayMetrics().density;
+            fs = Ui.fontScale(c);
             Fonts f = Fonts.load(c, cfg);
             tLight = f.light;
             tHeavy = f.heavy;
@@ -125,15 +127,15 @@ public class PrismaDream extends DreamService {
             if (!cfg.dreamClock && !cfg.dreamWeather) return;
 
             boolean dark = night || wp.dark;
-            int ink = night ? 0x40FFFFFF : (dark ? 0xFFFFFFFF : 0xFF0D1220);
-            int soft = night ? 0x33FFFFFF : (dark ? 0xB8FFFFFF : 0x9E191E2D);
+            int ink = night ? 0x40FFFFFF : Palette.ink(dark);   // de madrugada: quase apagado de propósito
+            int soft = night ? 0x33FFFFFF : Palette.soft(dark);
             int a = Math.round(alpha * 255);
             float cx = w * posX, cy = hgt * posY;
 
             if (cfg.dreamClock) {
                 String time = ClockText.format(hour, now.getMinute(), 0, cfg.h24, false);
                 text.setTypeface("SOLID".equals(cfg.clockStyle) ? tHeavy : tLight);
-                text.setTextSize(150 * dp);
+                text.setTextSize(150 * dp * fs);
                 text.setLetterSpacing(-0.04f);
                 text.setFontFeatureSettings("'tnum' 1");
                 text.setColor(ink);
@@ -141,14 +143,14 @@ public class PrismaDream extends DreamService {
                 c.drawText(time, cx - text.measureText(time) / 2, cy, text);
             }
             text.setTypeface(tMedium);
-            text.setTextSize(20 * dp);
+            text.setTextSize(20 * dp * fs);
             text.setLetterSpacing(0f);
             text.setFontFeatureSettings(null);
             text.setColor(soft);
             text.setAlpha(Math.round(Color.alphaOf(soft) * alpha));
             String line = ClockText.dateLine(now.getDayOfWeek().getValue(), now.getDayOfMonth(), now.getMonthValue());
             if (cfg.dreamWeather && weather != null) line += "  ·  " + weather.tempNow + "° " + WeatherCodes.describe(weather.code);
-            c.drawText(line, cx - text.measureText(line) / 2, cy + 40 * dp, text);
+            c.drawText(line, cx - text.measureText(line) / 2, cy + 40 * dp * fs, text);
         }
 
         private static boolean inRange(int hour, int start, int end) {

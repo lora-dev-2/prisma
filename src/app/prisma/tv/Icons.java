@@ -19,7 +19,8 @@ final class Icons {
 
     /**
      * Tipos: 'w' Wi-Fi, 'b' Bluetooth, 'g' ajustes, 'i' entradas/TV, 'v' volume, 'd' tela, 'k' relógio,
-     * 'h' data, 'x' armazenamento, 'a' apps, '*' estrela, '<' tela antiga;
+     * 'h' lista, 'e' calendário, 'l' controles deslizantes, 'x' armazenamento, 'a' apps, '*' estrela,
+     * '<' voltar/esquerda, '>' direita, '-' tirar, 'o' esconder, 'j' informações;
      * clima: 's' sol, 'm' lua, 'p' parcial, 'c' nuvem, 'f' neblina, 'r' chuva, 'n' neve, 't' tempestade.
      */
     void draw(Canvas c, char type, float cx, float cy, float size, int color) {
@@ -95,6 +96,41 @@ final class Icons {
             case '<':
                 line(x0, y0, u, 14, 6, 8, 12); line(x0, y0, u, 8, 12, 14, 18); c.drawPath(path, p);
                 c.drawLine(x0 + 8 * u, cy, x0 + 20 * u, cy, p);
+                break;
+            case '>':
+                line(x0, y0, u, 10, 6, 16, 12); line(x0, y0, u, 16, 12, 10, 18); c.drawPath(path, p);
+                c.drawLine(x0 + 4 * u, cy, x0 + 16 * u, cy, p);
+                break;
+            case 'e': // calendário
+                r.set(x0 + 3 * u, y0 + 5 * u, x0 + 21 * u, y0 + 21 * u);
+                c.drawRoundRect(r, 2.5f * u, 2.5f * u, p);
+                c.drawLine(x0 + 3 * u, y0 + 10 * u, x0 + 21 * u, y0 + 10 * u, p);
+                c.drawLine(x0 + 8 * u, y0 + 3 * u, x0 + 8 * u, y0 + 7 * u, p);
+                c.drawLine(x0 + 16 * u, y0 + 3 * u, x0 + 16 * u, y0 + 7 * u, p);
+                dot(c, x0 + 8 * u, y0 + 15 * u, 1.2f * u); dot(c, x0 + 12 * u, y0 + 15 * u, 1.2f * u); dot(c, x0 + 16 * u, y0 + 15 * u, 1.2f * u);
+                break;
+            case 'l': // controles deslizantes
+                for (int k = 0; k < 3; k++) {
+                    float ly = y0 + (6 + 6 * k) * u, kx = x0 + (k == 1 ? 15 : 9) * u;
+                    c.drawLine(x0 + 3 * u, ly, x0 + 21 * u, ly, p);
+                    Paint.Style st = p.getStyle(); p.setStyle(Paint.Style.FILL);
+                    int col = p.getColor(); c.drawCircle(kx, ly, 2.6f * u, p); p.setColor(col); p.setStyle(st);
+                }
+                break;
+            case '-': // tirar (círculo com traço)
+                c.drawCircle(cx, cy, 9 * u, p);
+                c.drawLine(x0 + 8 * u, cy, x0 + 16 * u, cy, p);
+                break;
+            case 'o': // esconder (olho riscado)
+                r.set(x0 + 2 * u, y0 + 6 * u, x0 + 22 * u, y0 + 18 * u);
+                c.drawOval(r, p);
+                c.drawCircle(cx, cy, 3 * u, p);
+                c.drawLine(x0 + 4 * u, y0 + 20 * u, x0 + 20 * u, y0 + 4 * u, p);
+                break;
+            case 'j': // informações
+                c.drawCircle(cx, cy, 9 * u, p);
+                c.drawLine(cx, y0 + 11 * u, cx, y0 + 17 * u, p);
+                dot(c, cx, y0 + 7.5f * u, 1.3f * u);
                 break;
             case 's':
                 c.drawCircle(cx, cy, 4.5f * u, p);

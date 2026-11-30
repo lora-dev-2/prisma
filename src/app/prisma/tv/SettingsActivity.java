@@ -33,6 +33,9 @@ import java.util.TreeMap;
 
 import app.prisma.tv.core.Config;
 import app.prisma.tv.core.DockModel;
+import app.prisma.tv.core.Palette;
+import app.prisma.tv.core.Weather;
+import app.prisma.tv.core.WeatherParser;
 import app.prisma.tv.core.Spoken;
 import app.prisma.tv.core.Theme;
 import app.prisma.tv.core.ThemeMode;
@@ -66,6 +69,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         cfg = Prefs.load(this);
+        sun = WeatherParser.parse(Prefs.sp(this).getString("weather_json", null));
         setTitle("Ajustes da Prisma"); // o leitor de tela fala o título da janela ao abrir
         view = new SettingsView(this);
         setContentView(view);
@@ -73,6 +77,14 @@ public class SettingsActivity extends Activity {
     }
 
     private void save() { Prefs.save(this, cfg); view.invalidate(); }
+
+    /** Último clima salvo: só para o nascer/pôr do sol do tema automático (igual à tela inicial). */
+    private Weather sun;
+    /** Linha dos ajustes que recebe o foco ao voltar de uma sublista. */
+    private String backTo = "Apps da dock";
+
+    /** Volta da sublista para a lista principal, com o foco na linha de onde saiu. */
+    private void backToMain() { showMain(); view.focusTitle(backTo); }
 
     // ------------------------------------------------------------------ linhas
 
@@ -197,6 +209,7 @@ public class SettingsActivity extends Activity {
 
     private void showDockApps() {
         inSub = true;
+        backTo = "Apps da dock";
         PackageManager pm = getPackageManager();
         TreeMap<String, String> apps = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (String cat : new String[] { Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER }) {
@@ -251,12 +264,11 @@ public class SettingsActivity extends Activity {
         EditText in = new EditText(this);
         in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         in.setHint("Digite o nome da cidade");
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        Dialogs.show(Dialogs.builder(this, view.dark())
                 .setTitle("Cidade")
                 .setView(in)
                 .setPositiveButton("Buscar", (d, w) -> searchCity(in.getText().toString().trim()))
-                .setNegativeButton("Cancelar", null)
-                .show();
+                .setNegativeButton("Cancelar", null), view.dark());
     }
 
     private void searchCity(String name) {
@@ -279,22 +291,35 @@ public class SettingsActivity extends Activity {
             } catch (Exception ignored) { }
             ui.post(() -> {
                 if (isFinishing() || isDestroyed()) return; // saiu dos ajustes durante a busca
-                if (labels.isEmpty()) {
-                    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setMessage("Nenhuma cidade encontrada (ou sem internet).").setPositiveButton("OK", null).show();
-                    return;
-                }
-                new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle("Cidade")
-                        .setItems(labels.toArray(new String[0]), (d, w) -> {
-                            cfg.city = names.get(w);
-                            cfg.lat = coords.get(w)[0];
-                            cfg.lon = coords.get(w)[1];
-                            Prefs.sp(this).edit().remove("weather_at").apply(); // busca o clima novo ao voltar
-                            save();
-                        }).show();
+                showCityResults(labels, coords, names);
             });
         }, "prisma-cidade").start();
+    }
+
+    /** Resultado da busca como sublista no mesmo vidro (antes era uma caixa cinza do Android). */
+    private void showCityResults(List<String> labels, List<double[]> coords, List<String> names) {
+        inSub = true;
+        backTo = "Cidade";
+        List<Row> r = new ArrayList<>();
+        if (labels.isEmpty()) {
+            r.add(header("Nenhuma cidade encontrada (ou sem internet)"));
+            r.add(action("Buscar de novo", null, this::askCity));
+        } else {
+            r.add(header("Escolha a cidade"));
+            for (int i = 0; i < labels.size(); i++) {
+                final int k = i;
+                r.add(action(labels.get(i), null, () -> {
+                    cfg.city = names.get(k);
+                    cfg.lat = coords.get(k)[0];
+                    cfg.lon = coords.get(k)[1];
+                    Prefs.sp(this).edit().remove("weather_at").apply(); // busca o clima novo ao voltar
+                    save();
+                    backToMain();
+                    view.a11y.say("Cidade: " + names.get(k));
+                }));
+            }
+        }
+        view.setRows("Cidade", r);
     }
 
     // ------------------------------------------------------------------ botão do controle
@@ -304,12 +329,11 @@ public class SettingsActivity extends Activity {
 
     private void captureKey() {
         capturing = true;
-        captureDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        captureDialog = Dialogs.show(Dialogs.builder(this, view.dark())
                 .setTitle("Tecla do controle")
                 .setMessage("Aperte agora a tecla que vai abrir o app.\n(Setas, OK, Voltar e Início não servem.)")
                 .setNegativeButton("Nenhuma", (d, w) -> { capturing = false; cfg.keyCode = 0; save(); })
-                .setOnDismissListener(d -> capturing = false)
-                .show();
+                .setOnDismissListener(d -> capturing = false), view.dark());
         captureDialog.setOnKeyListener((d, code, ev) -> {
             if (!capturing || ev.getAction() != KeyEvent.ACTION_UP) return false;
             if (isNavKey(code)) return false;
@@ -335,11 +359,17 @@ public class SettingsActivity extends Activity {
                 if (!ri.activityInfo.packageName.equals(getPackageName())) apps.put(ri.loadLabel(pm).toString(), ri.activityInfo.packageName);
             }
         }
-        String[] labels = apps.keySet().toArray(new String[0]);
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Abre o app")
-                .setItems(labels, (d, w) -> { cfg.keyApp = apps.get(labels[w]); save(); })
-                .show();
+        // sublista no mesmo vidro (antes era uma caixa cinza do Android)
+        inSub = true;
+        backTo = "Abre o app";
+        List<Row> r = new ArrayList<>();
+        r.add(header("Escolha o app que a tecla abre"));
+        r.add(action("Nenhum", () -> cfg.keyApp.isEmpty() ? "Escolhido" : "", () -> { cfg.keyApp = ""; save(); backToMain(); }));
+        for (java.util.Map.Entry<String, String> e : apps.entrySet()) {
+            String pkg = e.getValue();
+            r.add(action(e.getKey(), () -> pkg.equals(cfg.keyApp) ? "Escolhido" : "", () -> { cfg.keyApp = pkg; save(); backToMain(); }));
+        }
+        view.setRows("Abre o app", r);
     }
 
     // ------------------------------------------------------------------ teclas
@@ -351,7 +381,7 @@ public class SettingsActivity extends Activity {
         Row row = view.focusedRow();
         switch (e.getKeyCode()) {
             case KeyEvent.KEYCODE_BACK:
-                if (inSub) { showMain(); view.focusTitle("Apps da dock"); } else finish();
+                if (inSub) backToMain(); else finish();
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP: view.move(-1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: view.move(+1); return true;
@@ -480,11 +510,18 @@ public class SettingsActivity extends Activity {
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) { wp = null; }
 
+        /** Tema da tela agora (para as caixas do sistema combinarem). */
+        boolean dark() { return wp != null ? wp.dark : cfg.themeMode == ThemeMode.DARK; }
+
+        /** Tamanho de fonte do sistema (0,85–1,3). */
+        private final float fs = Ui.fontScale(getContext());
+
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             LocalTime t = LocalTime.now();
-            Theme th = ThemeRule.pick(cfg.themeMode, t.getHour() * 60 + t.getMinute(), null, null);
+            Theme th = ThemeRule.pick(cfg.themeMode, t.getHour() * 60 + t.getMinute(),
+                    sun != null ? sun.sunriseMin : null, sun != null ? sun.sunsetMin : null);
             Wallpaper want = th == Theme.DARK ? cfg.wallNight : cfg.wallDay;
             if (want != wp) {
                 if (blur != null) blur.recycle();
@@ -494,19 +531,20 @@ public class SettingsActivity extends Activity {
             }
             Wallpapers.draw(c, wp, w, h);
             boolean dark = wp.dark;
-            int ink = dark ? 0xFFFFFFFF : 0xFF121829, soft = dark ? 0x99FFFFFF : 0x8C121829;
+            int ink = Palette.ink(dark), soft = Palette.soft(dark);
 
-            panel.set(40 * dp, 30 * dp, 40 * dp + 540 * dp, h - 30 * dp);
-            glass.draw(c, panel, 24 * dp, 0, 0, cfg.glassStrength * 1.15f);
+            panel.set(Ui.SAFE_H * dp, Ui.SAFE_V * dp, Ui.SAFE_H * dp + 560 * dp, h - Ui.SAFE_V * dp);
+            // intensidade limitada a 100% aqui: acima disso o vidro clareia demais para o texto (ver PaletteTest)
+            glass.draw(c, panel, 24 * dp, 0, 0, Math.min(cfg.glassStrength, 1f) * 1.15f);
             if (cfg.prismEdge) glass.prismEdge(c, panel, 24 * dp);
 
             float x = panel.left + 24 * dp;
             text.setTypeface(tBold);
-            text.setTextSize(24 * dp); text.setColor(ink); text.setLetterSpacing(-0.02f);
-            c.drawText(title, x, panel.top + 44 * dp, text);
+            text.setTextSize(24 * dp * fs); text.setColor(ink); text.setLetterSpacing(-0.02f);
+            c.drawText(title, x, panel.top + 46 * dp * fs, text);
             text.setLetterSpacing(0f);
 
-            float top = panel.top + 64 * dp, rowH = 36 * dp;
+            float top = panel.top + 66 * dp * fs, rowH = 40 * dp * fs;
             int visible = (int) ((panel.bottom - 16 * dp - top) / rowH);
             if (focus < first) first = focus;
             if (focus >= first + visible) first = focus - visible + 1;
@@ -520,8 +558,8 @@ public class SettingsActivity extends Activity {
                 rowRects.get(i).set(panel.left + 12 * dp, y + 2 * dp, panel.right - 12 * dp, y + rowH - 2 * dp);
                 if (row.header) {
                     text.setTypeface(tBold);
-                    text.setTextSize(11 * dp); text.setColor(soft);
-                    c.drawText(row.title.toUpperCase(new java.util.Locale("pt", "BR")), x, y + 24 * dp, text);
+                    text.setTextSize(13 * dp * fs); text.setColor(soft);
+                    c.drawText(row.title.toUpperCase(new java.util.Locale("pt", "BR")), x, y + 27 * dp * fs, text);
                     continue;
                 }
                 boolean f = i == focus;
@@ -532,25 +570,25 @@ public class SettingsActivity extends Activity {
                     c.drawRoundRect(r, 10 * dp, 10 * dp, fill);
                     fill.clearShadowLayer();
                 }
-                int rowInk = f || !dark ? 0xFF121829 : 0xFFFFFFFF;
+                boolean light = f || !dark;
                 text.setTypeface(tMedium);
-                text.setTextSize(14 * dp); text.setColor(rowInk);
-                c.drawText(row.title, x, y + rowH / 2 + 5 * dp, text);
+                text.setTextSize(16 * dp * fs); text.setColor(Palette.ink(!light));
+                c.drawText(row.title, x, y + rowH / 2 + 5.5f * dp * fs, text);
 
                 String val = row.labels != null ? row.labels[Math.max(0, Math.min(row.labels.length - 1, row.get.getAsInt()))]
                         : row.value != null ? row.value.get() : "";
                 if (row.labels != null && row.labels.length == 2 && "Ligado".equals(row.labels[1])) {
                     // interruptor
                     boolean on = row.get.getAsInt() == 1;
-                    float sw = 34 * dp, sh = 20 * dp, sx = r.right - 12 * dp - sw, sy = r.centerY() - sh / 2;
+                    float sw = 36 * dp * fs, sh = 21 * dp * fs, sx = r.right - 12 * dp - sw, sy = r.centerY() - sh / 2;
                     fill.setColor(on ? cfg.accent : (f || !dark ? 0x33121829 : 0x33FFFFFF));
                     this.sw.set(sx, sy, sx + sw, sy + sh); c.drawRoundRect(this.sw, sh / 2, sh / 2, fill);
                     fill.setColor(0xFFFFFFFF);
                     c.drawCircle(on ? sx + sw - sh / 2 : sx + sh / 2, sy + sh / 2, sh / 2 - 2.5f * dp, fill);
                 } else if (val != null && !val.isEmpty()) {
-                    text.setColor(f || !dark ? 0x99121829 : 0xB3FFFFFF);
+                    text.setColor(Palette.soft(!light));
                     String shown = row.labels != null && f ? "‹  " + val + "  ›" : val;
-                    c.drawText(shown, r.right - 12 * dp - text.measureText(shown), y + rowH / 2 + 5 * dp, text);
+                    c.drawText(shown, r.right - 12 * dp - text.measureText(shown), y + rowH / 2 + 5.5f * dp * fs, text);
                 }
             }
         }
@@ -558,18 +596,18 @@ public class SettingsActivity extends Activity {
 
     /** Liga/desliga o serviço de "tocando agora" e avisa se falta liberar o acesso. */
     static final class NowPlayingGate {
-        static void apply(Activity a, boolean on) {
+        static void apply(SettingsActivity a, boolean on) {
             NowPlaying.setEnabled(a, on);
             if (!on || NowPlaying.allowed(a)) return;
             Intent i = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
             if (i.resolveActivity(a.getPackageManager()) != null) {
                 try { a.startActivity(i); return; } catch (Exception ignored) { }
             }
-            new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            Dialogs.show(Dialogs.builder(a, a.view.dark())
                     .setTitle("Tocando agora")
                     .setMessage("Esta TV não tem a tela de \"acesso a notificações\". Libere pelo PC:\n\n"
                             + "scripts\\instalar.ps1 -Aparelho <IP> -TocandoAgora")
-                    .setPositiveButton("OK", null).show();
+                    .setPositiveButton("OK", null), a.view.dark());
         }
     }
 }

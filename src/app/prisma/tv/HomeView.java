@@ -7,14 +7,17 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import java.time.LocalDateTime;
 
 import app.prisma.tv.core.ClockText;
+import app.prisma.tv.core.Spoken;
 import app.prisma.tv.core.Wallpaper;
 import app.prisma.tv.core.Weather;
 import app.prisma.tv.core.WeatherCodes;
@@ -72,6 +75,62 @@ final class HomeView extends View {
         clockStroke.setStyle(Paint.Style.STROKE);
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         setWillNotDraw(false);
+        a11y = new A11y(this, new A11y.Items() {
+            @Override public int count() { return hasInputs ? 3 : 2; }
+            @Override public String text(int i) {
+                int w = topAt(i);
+                return w < 0 ? summaryText() : w == 0 ? "Entradas" : "Central de Controle";
+            }
+            @Override public void bounds(int i, Rect out) {
+                int w = topAt(i);
+                RectF src = w < 0 ? summaryRect : w == 0 ? inputsButton : controlButton;
+                out.set(Math.round(src.left), Math.round(src.top), Math.round(src.right), Math.round(src.bottom));
+            }
+            @Override public int kind(int i) { return topAt(i) < 0 ? A11y.TEXT : A11y.BUTTON; }
+            @Override public boolean enabled(int i) { return true; }
+            @Override public boolean checked(int i) { return false; }
+            @Override public String hint(int i) { return null; }
+            @Override public int focused() { return focusedButton < 0 ? -1 : posOf(focusedButton); }
+            @Override public void click(int i) { int w = topAt(i); if (w >= 0 && top != null) top.onTopClick(w); }
+            @Override public void focus(int i) { int w = topAt(i); if (w >= 0 && top != null) top.onTopFocus(w); }
+        });
+    }
+
+    /** Botões de cima acionados pelo leitor de tela. which: 0 entradas, 1 Central de Controle. */
+    interface TopListener {
+        void onTopFocus(int which);
+        void onTopClick(int which);
+    }
+
+    private final A11y a11y;
+    private TopListener top;
+    /** Área do relógio e da linha de data/clima (para o leitor de tela). */
+    private final RectF summaryRect = new RectF();
+
+    void setTopListener(TopListener l) { top = l; }
+
+    @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return a11y; }
+
+    /** Posição na lista do leitor de tela → -1 resumo, 0 entradas, 1 Central de Controle. */
+    private int topAt(int pos) { return pos == 0 ? -1 : hasInputs ? pos - 1 : 1; }
+    private int posOf(int which) { return which == 0 ? (hasInputs ? 1 : -1) : (hasInputs ? 2 : 1); }
+
+    /** O foco do controle foi para um botão de cima. */
+    void topFocusChanged() { if (focusedButton >= 0) a11y.focusChanged(posOf(focusedButton)); }
+
+    /** Hora, data e clima como aparecem na tela. */
+    String summaryText() {
+        LocalDateTime now = LocalDateTime.now();
+        String time = ClockText.format(now.getHour(), now.getMinute(), now.getSecond(), h24, false);
+        String date = showDate ? ClockText.dateLine(now.getDayOfWeek().getValue(), now.getDayOfMonth(), now.getMonthValue()) : "";
+        boolean w = showWeather && weather != null;
+        return Spoken.home(time, date, w ? Integer.valueOf(weather.tempNow) : null,
+                w ? WeatherCodes.describe(weather.code) : null, w ? city : null);
+    }
+
+    /** Fala o resumo da tela inicial e onde está o foco (ao abrir ou voltar para a Prisma). */
+    void announce(String focusText) {
+        a11y.say(summaryText() + (focusText == null ? "" : " Foco em " + focusText + "."));
     }
 
     void setFonts(Fonts f) { tLight = f.light; tMedium = f.medium; tBold = f.bold; tHeavy = f.heavy; invalidate(); }
@@ -166,6 +225,7 @@ final class HomeView extends View {
         // ---- relógio ----
         String time = ClockText.format(now.getHour(), now.getMinute(), now.getSecond(), h24, seconds);
         drawClock(c, time, w, left, infoBase, dark, ink);
+        summaryRect.set(left, infoBase - 24 * dp, right, infoBase + 22 * dp + 165 * dp * clockScale * 0.75f);
 
         // ---- previsão (esquerda) e tocando agora (direita), na mesma linha, logo acima da dock ----
         if (!dockMiddle) {

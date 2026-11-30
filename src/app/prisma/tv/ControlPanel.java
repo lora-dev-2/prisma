@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.media.tv.TvContract;
@@ -20,12 +21,14 @@ import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.SoundEffectConstants;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import app.prisma.tv.core.InputRule;
+import app.prisma.tv.core.Spoken;
 import app.prisma.tv.core.SettingsLinks;
 import app.prisma.tv.core.SettingsLinks.Link;
 
@@ -42,6 +45,7 @@ final class ControlPanel extends View {
     }
 
     interface Host {
+        void onPanelOpened();
         void onPanelClosed();
         void openPrismaSettings();
     }
@@ -81,7 +85,33 @@ final class ControlPanel extends View {
         tMedium = medium;
         tBold = bold;
         setVisibility(GONE);
+        a11y = new A11y(this, new A11y.Items() {
+            @Override public int count() { return items.size(); }
+            @Override public String text(int i) { return Spoken.tile(items.get(i).title, items.get(i).sub); }
+            @Override public void bounds(int i, Rect out) {
+                RectF t = i < tiles.size() ? tiles.get(i) : null;
+                if (t == null || t.isEmpty()) { out.setEmpty(); return; }
+                out.set(Math.round(t.left), Math.round(t.top), Math.round(t.right), Math.round(t.bottom));
+            }
+            @Override public int kind(int i) { return A11y.BUTTON; }
+            @Override public boolean enabled(int i) { return items.get(i).action != null; }
+            @Override public boolean checked(int i) { return false; }
+            @Override public String hint(int i) { return null; }
+            @Override public int focused() { return open ? focus : -1; }
+            @Override public void click(int i) {
+                focus = i; invalidate();
+                if (sounds) playSoundEffect(SoundEffectConstants.CLICK);
+                if (items.get(i).action != null) items.get(i).action.run();
+            }
+            @Override public void focus(int i) { focus = i; invalidate(); }
+        });
     }
+
+    private final A11y a11y;
+    /** Onde cada bloco foi desenhado (vazio se rolou para fora), para o leitor de tela. */
+    private final List<RectF> tiles = new ArrayList<>();
+
+    @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return a11y; }
 
     void setHost(Host h) { host = h; }
     void setFonts(Fonts f) { tMedium = f.medium; tBold = f.bold; invalidate(); }
@@ -152,6 +182,11 @@ final class ControlPanel extends View {
         open = true;
         // o painel vira uma imagem na GPU: deslizar é só mover a imagem (no Mi Stick: 65 ms → ver medir-fluidez.ps1)
         setLayerType(LAYER_TYPE_HARDWARE, null);
+        // leitor de tela: diz o nome do painel (Android 9+ anuncia o painel sozinho ao aparecer) e o bloco em foco
+        if (!wasOpen && Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(title); else a11y.say(title);
+        if (!wasOpen && host != null) host.onPanelOpened();
+        a11y.listChanged();
+        post(() -> a11y.focusChanged(focus));
         setVisibility(VISIBLE);
         if (scrim != null) scrim.setVisibility(VISIBLE);
         invalidate();
@@ -228,6 +263,7 @@ final class ControlPanel extends View {
         focus = i;
         if (sounds) playSoundEffect(sound);
         invalidate();
+        a11y.focusChanged(i);
     }
 
     // ------------------------------------------------------------------ ações
@@ -353,6 +389,8 @@ final class ControlPanel extends View {
         int firstRow = 0;
         int focusRow = focus / cols;
         if (rows > maxRows) firstRow = Math.max(0, Math.min(focusRow - (int) maxRows + 1, rows - (int) maxRows));
+        while (tiles.size() < items.size()) tiles.add(new RectF());
+        for (RectF t : tiles) t.setEmpty();
 
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < items.size(); i++) {
@@ -364,6 +402,7 @@ final class ControlPanel extends View {
                 boolean full = !listMode && i == items.size() - 1 && items.size() % 2 == 1;
                 float lx = x + col * (tw + gap);
                 r.set(lx, top + row * (th + gap), full ? x + 2 * tw + gap : lx + tw, top + row * (th + gap) + th);
+                tiles.get(i).set(r);
                 drawTile(c, items.get(i), r, f, dark);
             }
         }

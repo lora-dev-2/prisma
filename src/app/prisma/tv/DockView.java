@@ -4,12 +4,16 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.SoundEffectConstants;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import app.prisma.tv.core.Spoken;
 
 /**
  * Dock de vidro no estilo Apple TV: cartões 16:9 com o banner de cada app.
@@ -19,6 +23,8 @@ final class DockView extends View {
     interface Listener {
         void onOpen(String pkg);
         void onOptions(String pkg);
+        /** O leitor de tela pôs o foco na dock (tirar o foco dos botões de cima). */
+        void onDockFocused();
     }
 
     // aparência (Config na Tarefa 8)
@@ -58,6 +64,36 @@ final class DockView extends View {
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(1 * dp);
         edge.setColor(0x1F0D1220); // contorno escuro bem sutil por fora do branco
+        a11y = new A11y(this, new A11y.Items() {
+            @Override public int count() { return apps.size(); }
+            @Override public String text(int i) { return Spoken.dockApp(banners.label(apps.get(i)), i, apps.size()); }
+            @Override public void bounds(int i, Rect out) {
+                float x = cardX0 + i * cardStep;
+                if (cardW == 0 || x + cardW < bar.left || x > bar.right) { out.setEmpty(); return; }
+                out.set(Math.round(x), Math.round(cardTop), Math.round(x + cardW), Math.round(cardTop + cardH));
+            }
+            @Override public int kind(int i) { return A11y.BUTTON; }
+            @Override public boolean enabled(int i) { return true; }
+            @Override public boolean checked(int i) { return false; }
+            @Override public String hint(int i) { return "Segure OK para mover, tirar ou esconder"; }
+            @Override public int focused() { return active ? focus : -1; }
+            @Override public void click(int i) { focusAt(i); DockView.this.click(); }
+            @Override public void focus(int i) { focusAt(i); }
+        });
+    }
+
+    private final A11y a11y;
+    /** Geometria do último desenho, para dizer ao leitor de tela onde está cada cartão. */
+    private float cardX0, cardStep, cardTop, cardW, cardH;
+
+    @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return a11y; }
+
+    /** Foco num cartão vindo do leitor de tela. */
+    private void focusAt(int i) {
+        if (i < 0 || i >= apps.size()) return;
+        if (i != focus) { prevFocus = focus; focus = i; animateFocus(); }
+        if (!active) { active = true; if (listener != null) listener.onDockFocused(); }
+        invalidate();
     }
 
     void setListener(Listener l) { listener = l; }
@@ -67,11 +103,20 @@ final class DockView extends View {
         apps.addAll(pkgs);
         if (focus >= apps.size()) focus = Math.max(0, apps.size() - 1);
         invalidate();
+        a11y.listChanged();
     }
 
     List<String> apps() { return apps; }
     String focused() { return apps.isEmpty() ? null : apps.get(focus); }
-    void setActive(boolean a) { active = a; invalidate(); }
+    void setActive(boolean a) {
+        boolean was = active;
+        active = a;
+        invalidate();
+        if (a && !was) a11y.focusChanged(focus);
+    }
+
+    /** Texto falado do app em foco, ou null se o foco está nos botões de cima. */
+    String focusedText() { return active && !apps.isEmpty() ? Spoken.dockApp(banners.label(apps.get(focus)), focus, apps.size()) : null; }
     boolean isActive() { return active; }
     void clearImages() { banners.clear(); }
 
@@ -83,6 +128,7 @@ final class DockView extends View {
         focus = n;
         if (sounds) playSoundEffect(delta < 0 ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
         animateFocus();
+        a11y.focusChanged(focus);
         return true;
     }
 
@@ -136,6 +182,7 @@ final class DockView extends View {
         // só corta nas bordas quando há rolagem; senão o cartão em foco pode passar da barra
         if (content > inner) c.clipRect(bar.left + 2, bar.top - 40 * dp, bar.right - 2, bar.bottom + 40 * dp);
         float x0 = barLeft + pad + (content < inner ? (inner - content) / 2f : 0) - scrollX;
+        cardX0 = x0; cardStep = cw + gap; cardTop = barTop + pad; cardW = cw; cardH = ch;
         for (int pass = 0; pass < 2; pass++) { // desenha o foco por último (por cima dos vizinhos)
             for (int i = 0; i < apps.size(); i++) {
                 boolean isFocus = active && i == focus;

@@ -33,6 +33,7 @@ import java.util.TreeMap;
 
 import app.prisma.tv.core.Config;
 import app.prisma.tv.core.DockModel;
+import app.prisma.tv.core.Spoken;
 import app.prisma.tv.core.Theme;
 import app.prisma.tv.core.ThemeMode;
 import app.prisma.tv.core.ThemeRule;
@@ -65,6 +66,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         cfg = Prefs.load(this);
+        setTitle("Ajustes da Prisma"); // o leitor de tela fala o título da janela ao abrir
         view = new SettingsView(this);
         setContentView(view);
         showMain();
@@ -359,20 +361,38 @@ public class SettingsActivity extends Activity {
                     int n = row.labels.length;
                     row.set.accept(Math.max(0, Math.min(n - 1, row.get.getAsInt() + d)));
                     if (cfg.sounds) view.playSoundEffect(d < 0 ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
+                    view.a11y.say(valueOf(row));
                 } else if (row != null && inSub) {
                     moveDockApp(row, d);
+                    view.a11y.say(valueOf(row));
                 }
                 return true;
             }
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 if (e.getRepeatCount() > 0 || row == null) return true;
-                if (cfg.sounds) view.playSoundEffect(SoundEffectConstants.CLICK);
-                if (row.labels != null) row.set.accept((row.get.getAsInt() + 1) % row.labels.length);
-                else if (row.action != null) row.action.run();
+                activate(row);
                 return true;
             default:
                 return super.dispatchKeyEvent(e);
         }
+    }
+
+    /** OK numa linha: muda a opção, liga/desliga ou abre a ação. */
+    private void activate(Row row) {
+        if (cfg.sounds) view.playSoundEffect(SoundEffectConstants.CLICK);
+        if (row.labels != null) row.set.accept((row.get.getAsInt() + 1) % row.labels.length);
+        else if (row.action != null) row.action.run();
+        if (row.labels != null || rowPkg.containsKey(row)) view.a11y.say(valueOf(row));
+    }
+
+    private static boolean isToggle(Row row) {
+        return row.labels != null && row.labels.length == 2 && "Ligado".equals(row.labels[1]);
+    }
+
+    /** Valor atual de uma linha, como aparece na tela. */
+    private static String valueOf(Row row) {
+        if (row.labels != null) return row.labels[Math.max(0, Math.min(row.labels.length - 1, row.get.getAsInt()))];
+        return row.value != null ? row.value.get() : "";
     }
 
     // ------------------------------------------------------------------ desenho
@@ -392,17 +412,58 @@ public class SettingsActivity extends Activity {
         private List<Row> rows = Collections.emptyList();
         private int focus = 0, first = 0;
 
-        SettingsView(Context c) { super(c); }
+        /** Onde cada linha foi desenhada (vazio se está fora da tela), para o leitor de tela. */
+        private final List<RectF> rowRects = new ArrayList<>();
+        final A11y a11y;
+
+        SettingsView(Context c) {
+            super(c);
+            a11y = new A11y(this, new A11y.Items() {
+                @Override public int count() { return rows.size(); }
+                @Override public String text(int i) {
+                    Row row = rows.get(i);
+                    return row.header || isToggle(row) ? row.title : Spoken.setting(row.title, valueOf(row));
+                }
+                @Override public void bounds(int i, android.graphics.Rect out) {
+                    RectF t = i < rowRects.size() ? rowRects.get(i) : null;
+                    if (t == null || t.isEmpty()) { out.setEmpty(); return; }
+                    out.set(Math.round(t.left), Math.round(t.top), Math.round(t.right), Math.round(t.bottom));
+                }
+                @Override public int kind(int i) {
+                    Row row = rows.get(i);
+                    if (row.header) return A11y.HEADING;
+                    if (isToggle(row)) return A11y.SWITCH;
+                    return row.labels != null || row.action != null ? A11y.BUTTON : A11y.TEXT;
+                }
+                @Override public boolean enabled(int i) { return true; }
+                @Override public boolean checked(int i) { Row row = rows.get(i); return isToggle(row) && row.get.getAsInt() == 1; }
+                @Override public String hint(int i) {
+                    Row row = rows.get(i);
+                    if (rowPkg.containsKey(row)) return "OK muda entre na dock, fora e escondido. Esquerda e direita mudam a ordem";
+                    if (row.labels != null && !isToggle(row)) return "Esquerda e direita mudam";
+                    return null;
+                }
+                @Override public int focused() { return focus; }
+                @Override public void click(int i) { focus = i; invalidate(); activate(rows.get(i)); }
+                @Override public void focus(int i) { focus = i; invalidate(); }
+            });
+        }
+
+        @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() { return a11y; }
 
         void setRows(String t, List<Row> list) {
             title = t; rows = list; focus = 0; first = 0;
             while (focus < rows.size() && rows.get(focus).header) focus++;
             invalidate();
+            a11y.listChanged();
+            a11y.say(t);
+            post(() -> a11y.focusChanged(focus));
         }
 
         void focusTitle(String t) {
             for (int i = 0; i < rows.size(); i++) if (rows.get(i).title.equals(t)) { focus = i; break; }
             invalidate();
+            post(() -> a11y.focusChanged(focus));
         }
 
         Row focusedRow() { return focus < rows.size() ? rows.get(focus) : null; }
@@ -414,6 +475,7 @@ public class SettingsActivity extends Activity {
             focus = i;
             if (cfg.sounds) playSoundEffect(d < 0 ? SoundEffectConstants.NAVIGATION_UP : SoundEffectConstants.NAVIGATION_DOWN);
             invalidate();
+            a11y.focusChanged(i);
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) { wp = null; }
@@ -450,9 +512,12 @@ public class SettingsActivity extends Activity {
             if (focus >= first + visible) first = focus - visible + 1;
             if (first > 0 && rows.get(first - 1).header && focus - (first - 1) < visible) first--;
 
+            while (rowRects.size() < rows.size()) rowRects.add(new RectF());
+            for (RectF rr : rowRects) rr.setEmpty();
             for (int i = first; i < rows.size() && i < first + visible; i++) {
                 Row row = rows.get(i);
                 float y = top + (i - first) * rowH;
+                rowRects.get(i).set(panel.left + 12 * dp, y + 2 * dp, panel.right - 12 * dp, y + rowH - 2 * dp);
                 if (row.header) {
                     text.setTypeface(tBold);
                     text.setTextSize(11 * dp); text.setColor(soft);

@@ -85,6 +85,11 @@ public class HomeActivity extends Activity {
         dock.setListener(new DockView.Listener() {
             @Override public void onOpen(String pkg) { openApp(pkg); }
             @Override public void onOptions(String pkg) { showAppOptions(pkg); }
+            @Override public void onDockFocused() { home.focusedButton = -1; home.invalidate(); }
+        });
+        home.setTopListener(new HomeView.TopListener() {
+            @Override public void onTopFocus(int which) { dock.setActive(false); focusTop(which); }
+            @Override public void onTopClick(int which) { dock.setActive(false); home.focusedButton = which; home.invalidate(); onTopButton(which); }
         });
         android.view.View scrim = new android.view.View(this);
         scrim.setBackgroundColor(0x2E0F1423); // escurece um pouco o fundo com a Central aberta
@@ -97,7 +102,9 @@ public class HomeActivity extends Activity {
         root.addView(panel, new FrameLayout.LayoutParams(Math.round(ControlPanel.widthDp() * density), -1,
                 android.view.Gravity.END));
         panel.setHost(new ControlPanel.Host() {
-            @Override public void onPanelClosed() { }
+            // com a Central aberta, o leitor de tela não "vê" o relógio e a dock que ficam atrás dela
+            @Override public void onPanelOpened() { behindPanel(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS); }
+            @Override public void onPanelClosed() { behindPanel(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES); }
             @Override public void openPrismaSettings() { openSettings(); }
         });
         setContentView(root);
@@ -121,6 +128,7 @@ public class HomeActivity extends Activity {
         ui.removeCallbacks(tick);
         tick.run();
         maybeFetchWeather();
+        home.announce(dock.focusedText()); // só fala com o leitor de tela ligado
     }
 
     @Override
@@ -130,7 +138,7 @@ public class HomeActivity extends Activity {
         if (panel.isOpen()) panel.close();
         home.focusedButton = -1;
         home.invalidate();
-        dock.setActive(true);
+        dock.setActive(true); // o onResume que vem depois fala o resumo
     }
 
     @Override
@@ -266,9 +274,15 @@ public class HomeActivity extends Activity {
 
     private boolean okPending;
 
+    private void behindPanel(int mode) {
+        home.setImportantForAccessibility(mode);
+        dock.setImportantForAccessibility(mode);
+    }
+
     private void focusTop(int which) {
         home.focusedButton = which;
         home.invalidate();
+        home.topFocusChanged();
         if (dock.sounds) home.playSoundEffect(SoundEffectConstants.NAVIGATION_RIGHT);
     }
 

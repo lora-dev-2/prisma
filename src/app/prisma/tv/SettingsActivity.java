@@ -156,6 +156,13 @@ public class SettingsActivity extends Activity {
                 i -> cfg.font = i == 0 ? "INTER" : "CUSTOM"));
         r.add(toggle("Abrir a Prisma ao ligar", () -> cfg.bootToHome, v -> cfg.bootToHome = v));
 
+        r.add(header("Botão do controle"));
+        r.add(action("Serviço da Prisma", () -> PrismaKeys.isEnabled(this) ? "Ativo" : "Ativar na acessibilidade",
+                () -> startActivity(PrismaKeys.accessibilitySettings())));
+        r.add(action("Tecla", () -> cfg.keyCode == 0 ? "Nenhuma" : KeyEvent.keyCodeToString(cfg.keyCode).replace("KEYCODE_", ""),
+                this::captureKey));
+        r.add(action("Abre o app", () -> cfg.keyApp.isEmpty() ? "Nenhum" : new Banners(this).label(cfg.keyApp), this::chooseKeyApp));
+
         r.add(header("Protetor de tela"));
         r.add(toggle("Relógio", () -> cfg.dreamClock, v -> cfg.dreamClock = v));
         r.add(toggle("Fundo mudando de cor", () -> cfg.dreamColors, v -> cfg.dreamColors = v));
@@ -283,10 +290,56 @@ public class SettingsActivity extends Activity {
         }, "prisma-cidade").start();
     }
 
+    // ------------------------------------------------------------------ botão do controle
+
+    private boolean capturing;
+    private AlertDialog captureDialog;
+
+    private void captureKey() {
+        capturing = true;
+        captureDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Tecla do controle")
+                .setMessage("Aperte agora a tecla que vai abrir o app.\n(Setas, OK, Voltar e Início não servem.)")
+                .setNegativeButton("Nenhuma", (d, w) -> { capturing = false; cfg.keyCode = 0; save(); })
+                .setOnDismissListener(d -> capturing = false)
+                .show();
+        captureDialog.setOnKeyListener((d, code, ev) -> {
+            if (!capturing || ev.getAction() != KeyEvent.ACTION_UP) return false;
+            if (isNavKey(code)) return false;
+            cfg.keyCode = code;
+            capturing = false;
+            save();
+            d.dismiss();
+            return true;
+        });
+    }
+
+    private static boolean isNavKey(int code) {
+        return code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT
+                || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME;
+    }
+
+    private void chooseKeyApp() {
+        PackageManager pm = getPackageManager();
+        TreeMap<String, String> apps = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String cat : new String[] { Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER }) {
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(cat), 0)) {
+                if (!ri.activityInfo.packageName.equals(getPackageName())) apps.put(ri.loadLabel(pm).toString(), ri.activityInfo.packageName);
+            }
+        }
+        String[] labels = apps.keySet().toArray(new String[0]);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Abre o app")
+                .setItems(labels, (d, w) -> { cfg.keyApp = apps.get(labels[w]); save(); })
+                .show();
+    }
+
     // ------------------------------------------------------------------ teclas
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (capturing) return super.dispatchKeyEvent(e);
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         Row row = view.focusedRow();
         switch (e.getKeyCode()) {

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Prisma</string>
+    <string name="keys_label">Prisma: botão do controle e timer</string>
+    <string name="keys_description">A Prisma só lê as teclas do controle remoto, para o botão personalizado e o timer de desligar. Não lê o conteúdo das telas nem textos.</string>
 </resources>

@@ -97,6 +97,9 @@ final class ControlPanel extends View {
         if (!inputs.isEmpty()) {
             items.add(new Item('i', "Entradas", inputsSummary(inputs), false, this::openInputs));
         }
+        // Timer de desligar: sem ADB o Android TV não deixa um app pôr a TV para dormir
+        // (testado: a ação de bloqueio da acessibilidade não faz nada em TV). Fica na Prisma Max.
+        items.add(new Item('k', "Timer", "Disponível na Prisma Max", false, null));
         items.add(link('h', "Data e hora", "Fuso e relógio", false, Link.DATETIME));
         items.add(link('x', "Armazenamento", freeStorage(), false, Link.STORAGE));
         items.add(new Item('*', "Ajustes da Prisma", "Relógio, cores, fundos", false, () -> {
@@ -189,6 +192,10 @@ final class ControlPanel extends View {
                 else if (cols == 2 && focus + 1 < n && focus % 2 == 0) moveTo(n - 1, SoundEffectConstants.NAVIGATION_DOWN);
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (e.getRepeatCount() == 1 && focus < n && "Timer".equals(items.get(focus).title)) {
+                    testTimerOneMinute(); // OK segurado no Timer: teste de 1 minuto
+                    return true;
+                }
                 if (e.getRepeatCount() == 0 && focus < n && items.get(focus).action != null) {
                     if (sounds) playSoundEffect(SoundEffectConstants.CLICK);
                     items.get(focus).action.run();
@@ -223,6 +230,24 @@ final class ControlPanel extends View {
             if (i.resolveActivity(pm) != null && launch(i)) return;
         }
     }
+
+    private static final int[] TIMER_STEPS = { 0, 15, 30, 60, 90, 120 };
+
+    /** OK no Timer: desligado → 15 → 30 → 60 → 90 → 120 → desligado. */
+    private void cycleTimer() {
+        if (!PrismaKeys.isEnabled(getContext())) { launch(PrismaKeys.accessibilitySettings()); return; }
+        int left = PrismaKeys.timerLeft(), next = 0;
+        for (int s : TIMER_STEPS) if (s > left) { next = s; break; }
+        if (left >= 120) next = 0;
+        if (!PrismaKeys.setTimer(next)) { launch(PrismaKeys.accessibilitySettings()); return; }
+        int keep = focus;
+        openMain();
+        focus = keep;
+        invalidate();
+    }
+
+    /** Teste (OK segurado no Timer): desliga em 1 minuto. */
+    void testTimerOneMinute() { if (PrismaKeys.setTimer(1)) { int keep = focus; openMain(); focus = keep; } }
 
     private boolean launch(Intent i) {
         try {

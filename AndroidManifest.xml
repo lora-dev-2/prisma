@@ -58,6 +58,18 @@
             </intent-filter>
         </service>
 
+        <!-- Botão do controle e timer (acessibilidade): só lê teclas -->
+        <service
+            android:name=".PrismaKeys"
+            android:exported="true"
+            android:label="@string/keys_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/keys" />
+        </service>
+
         <!-- "Tocando agora": desligado até o usuário ativar nos ajustes -->
         <service
             android:name=".NowPlaying"

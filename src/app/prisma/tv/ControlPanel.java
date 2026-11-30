@@ -50,6 +50,7 @@ final class ControlPanel extends View {
 
     boolean sounds = true, animations = true;
     float glassStrength = 1f;
+    int accent = 0xFF1F6BFF;
 
     private final float dp;
     private final Glass glass;
@@ -338,7 +339,7 @@ final class ControlPanel extends View {
         c.drawRoundRect(r, 14 * dp, 14 * dp, fill);
         fill.clearShadowLayer();
         float cx = r.left + 26 * dp, cy = r.centerY();
-        fill.setColor(it.on ? 0xFF1F6BFF : (focused || !dark ? 0xFFE9ECF3 : 0x26FFFFFF));
+        fill.setColor(it.on ? accent : (focused || !dark ? 0xFFE9ECF3 : 0x26FFFFFF));
         c.drawCircle(cx, cy, 14 * dp, fill);
         int iconColor = it.on ? 0xFFFFFFFF : (focused || !dark ? 0xFF1C2233 : 0xFFFFFFFF);
         icons.draw(c, it.icon, cx, cy, 16 * dp, iconColor);

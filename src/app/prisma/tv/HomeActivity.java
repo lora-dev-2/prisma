@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import app.prisma.tv.core.Config;
 import app.prisma.tv.core.DockModel;
 import app.prisma.tv.core.Theme;
 import app.prisma.tv.core.ThemeMode;
@@ -48,11 +49,7 @@ public class HomeActivity extends Activity {
     private Bitmap blurred;
     private boolean visible;
 
-    // Valores fixos até a Tarefa 8 (Config)
-    private final ThemeMode themeMode = ThemeMode.AUTO;
-    private final Wallpaper wallDay = Wallpaper.PRISMA_LIGHT, wallNight = Wallpaper.PRISMA_DARK;
-    private final String city = "Belo Horizonte";
-    private final double lat = -19.92, lon = -43.94;
+    private Config cfg = new Config();
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -96,8 +93,9 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        applyConfig();
         loadDock();
-        home.setWeather(weather, city);
+        home.setWeather(weather, cfg.city);
         ui.removeCallbacks(tick);
         tick.run();
         maybeFetchWeather();
@@ -158,8 +156,8 @@ public class HomeActivity extends Activity {
 
     private void loadDock() {
         Set<String> installed = installedLaunchable();
-        String saved = prefs().getString("dock", null);
-        if (saved == null) {
+        String saved = cfg.dock;
+        if (saved == null || saved.isEmpty()) {
             List<String> d = new ArrayList<>();
             for (String p : DEFAULT_DOCK) if (installed.contains(p)) d.add(p);
             dockModel = new DockModel(d, new HashSet<>());
@@ -171,7 +169,8 @@ public class HomeActivity extends Activity {
     }
 
     private void saveDock() {
-        prefs().edit().putString("dock", dockModel.encode()).apply();
+        cfg.dock = dockModel.encode();
+        Prefs.save(this, cfg);
         dock.setApps(dockModel.visible());
     }
 
@@ -254,16 +253,50 @@ public class HomeActivity extends Activity {
         else if (which == 1) panel.openMain();
     }
 
-    /** Ajustes da Prisma (Tarefa 8). */
-    private void openSettings() { }
+    private void openSettings() {
+        startActivity(new Intent(this, SettingsActivity.class));
+    }
+
+    /** Lê a Config e aplica nas camadas (ao abrir e ao voltar dos ajustes). */
+    private void applyConfig() {
+        Config old = cfg;
+        cfg = Prefs.load(this);
+        home.clockGlass = "GLASS".equals(cfg.clockStyle);
+        home.h24 = cfg.h24;
+        home.seconds = cfg.seconds;
+        home.clockCenter = "CENTER".equals(cfg.clockPos);
+        home.clockScale = cfg.clockScale;
+        home.glassStrength = cfg.glassStrength;
+        home.prismEdge = cfg.prismEdge;
+        home.showDate = cfg.showDate;
+        home.showWeather = cfg.showWeather;
+        home.showStatus = cfg.showStatus;
+        home.showRam = cfg.showRam;
+        dock.animations = cfg.animations;
+        dock.sounds = cfg.sounds;
+        dock.prismEdge = cfg.prismEdge;
+        dock.whiteCards = "WHITE".equals(cfg.cardStyle);
+        dock.dockMiddle = "MIDDLE".equals(cfg.dockPos);
+        dock.cardScale = cfg.cardSize;
+        dock.glassStrength = cfg.glassStrength;
+        if (old.cardSize != cfg.cardSize || !old.cardStyle.equals(cfg.cardStyle)) dock.clearImages();
+        panel.animations = cfg.animations;
+        panel.sounds = cfg.sounds;
+        panel.glassStrength = cfg.glassStrength;
+        panel.accent = cfg.accent;
+        if (old.wallDay != cfg.wallDay || old.wallNight != cfg.wallNight || old.themeMode != cfg.themeMode) current = null;
+        if (old.lat != cfg.lat || old.lon != cfg.lon) weather = null;
+        home.invalidate();
+        dock.invalidate();
+    }
 
     /** Escolhe o fundo pelo tema; só refaz o desfoque quando o fundo muda. */
     private void applyTheme() {
         if (home.getWidth() == 0) return;
         LocalTime t = LocalTime.now();
-        Theme theme = ThemeRule.pick(themeMode, t.getHour() * 60 + t.getMinute(),
+        Theme theme = ThemeRule.pick(cfg.themeMode, t.getHour() * 60 + t.getMinute(),
                 weather != null ? weather.sunriseMin : null, weather != null ? weather.sunsetMin : null);
-        Wallpaper wp = theme == Theme.DARK ? wallNight : wallDay;
+        Wallpaper wp = theme == Theme.DARK ? cfg.wallNight : cfg.wallDay;
         if (wp == current && blurred != null) return;
         Bitmap old = blurred;
         blurred = Wallpapers.blurred(wp, home.getWidth(), home.getHeight());
@@ -282,13 +315,13 @@ public class HomeActivity extends Activity {
         long last = prefs().getLong("weather_at", 0);
         if (System.currentTimeMillis() - last < WEATHER_EVERY_MS && weather != null) return;
         new Thread(() -> {
-            String json = WeatherClient.fetch(lat, lon);
+            String json = WeatherClient.fetch(cfg.lat, cfg.lon);
             Weather w = WeatherParser.parse(json);
             if (w == null) return;
             prefs().edit().putString("weather_json", json).putLong("weather_at", System.currentTimeMillis()).apply();
             ui.post(() -> {
                 weather = w;
-                home.setWeather(w, city);
+                home.setWeather(w, cfg.city);
                 applyTheme();
             });
         }, "prisma-clima").start();

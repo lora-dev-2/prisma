@@ -1,0 +1,440 @@
+package app.prisma.tv;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
+import android.view.View;
+import android.widget.EditText;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.net.URLEncoder;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
+
+import app.prisma.tv.core.Config;
+import app.prisma.tv.core.DockModel;
+import app.prisma.tv.core.Theme;
+import app.prisma.tv.core.ThemeMode;
+import app.prisma.tv.core.ThemeRule;
+import app.prisma.tv.core.Wallpaper;
+
+/** Ajustes da Prisma: lista de vidro navegável pelo controle. Tudo é salvo na hora. */
+public class SettingsActivity extends Activity {
+    /** Uma linha da lista. */
+    static final class Row {
+        final String title; final boolean header;
+        final String[] labels; final java.util.function.IntSupplier get; final java.util.function.IntConsumer set;
+        final Runnable action; final java.util.function.Supplier<String> value;
+        Row(String title, boolean header, String[] labels, java.util.function.IntSupplier get,
+            java.util.function.IntConsumer set, Runnable action, java.util.function.Supplier<String> value) {
+            this.title = title; this.header = header; this.labels = labels; this.get = get; this.set = set;
+            this.action = action; this.value = value;
+        }
+    }
+
+    private Config cfg;
+    private SettingsView view;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean inSub;
+
+    private static final String[] ACCENT_NAMES = { "Azul", "Rosa", "Verde", "Laranja", "Roxo", "Grafite" };
+    private static final int[] ACCENTS = { 0xFF1F6BFF, 0xFFFF4F8B, 0xFF22C55E, 0xFFFF8A00, 0xFF7B5CFF, 0xFF3A3F4B };
+    private static final String[] WALL_NAMES = { "Prisma claro", "Prisma escuro", "Preto", "Branco", "Azul escuro" };
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        cfg = Prefs.load(this);
+        view = new SettingsView(this);
+        setContentView(view);
+        showMain();
+    }
+
+    private void save() { Prefs.save(this, cfg); view.invalidate(); }
+
+    // ------------------------------------------------------------------ linhas
+
+    private Row header(String t) { return new Row(t, true, null, null, null, null, null); }
+
+    private Row toggle(String t, java.util.function.BooleanSupplier g, java.util.function.Consumer<Boolean> s) {
+        return new Row(t, false, new String[] { "Desligado", "Ligado" }, () -> g.getAsBoolean() ? 1 : 0,
+                i -> { s.accept(i == 1); save(); }, null, null);
+    }
+
+    private Row choice(String t, String[] labels, java.util.function.IntSupplier g, java.util.function.IntConsumer s) {
+        return new Row(t, false, labels, g, i -> { s.accept(i); save(); }, null, null);
+    }
+
+    private Row action(String t, java.util.function.Supplier<String> v, Runnable a) {
+        return new Row(t, false, null, null, null, a, v);
+    }
+
+    private static int idx(String v, String... opts) { for (int i = 0; i < opts.length; i++) if (opts[i].equals(v)) return i; return 0; }
+    private static int wallIdx(Wallpaper w) { for (int i = 0; i < Wallpaper.ALL.length; i++) if (Wallpaper.ALL[i] == w) return i; return 0; }
+    private static int accentIdx(int c) { for (int i = 0; i < ACCENTS.length; i++) if (ACCENTS[i] == c) return i; return 0; }
+
+    private static String[] steps(float lo, float hi, float step) {
+        List<String> s = new ArrayList<>();
+        for (float v = lo; v <= hi + 0.001f; v += step) s.add(Math.round(v * 100) + "%");
+        return s.toArray(new String[0]);
+    }
+
+    private void showMain() {
+        inSub = false;
+        List<Row> r = new ArrayList<>();
+        r.add(header("Relógio"));
+        r.add(choice("Estilo", new String[] { "Vidro fino", "Sólido e grosso" }, () -> idx(cfg.clockStyle, "GLASS", "SOLID"),
+                i -> cfg.clockStyle = i == 0 ? "GLASS" : "SOLID"));
+        r.add(choice("Tamanho", steps(0.7f, 1.3f, 0.1f), () -> Math.round((cfg.clockScale - 0.7f) * 10),
+                i -> cfg.clockScale = 0.7f + i * 0.1f));
+        r.add(choice("Formato", new String[] { "24 horas", "12 horas" }, () -> cfg.h24 ? 0 : 1, i -> cfg.h24 = i == 0));
+        r.add(toggle("Segundos", () -> cfg.seconds, v -> cfg.seconds = v));
+        r.add(choice("Posição", new String[] { "À esquerda", "No centro" }, () -> idx(cfg.clockPos, "LEFT", "CENTER"),
+                i -> cfg.clockPos = i == 0 ? "LEFT" : "CENTER"));
+
+        r.add(header("Cores e vidro"));
+        r.add(choice("Cor de destaque", ACCENT_NAMES, () -> accentIdx(cfg.accent), i -> cfg.accent = ACCENTS[i]));
+        r.add(choice("Intensidade do vidro", steps(0.5f, 1.5f, 0.25f), () -> Math.round((cfg.glassStrength - 0.5f) * 4),
+                i -> cfg.glassStrength = 0.5f + i * 0.25f));
+        r.add(toggle("Borda arco-íris", () -> cfg.prismEdge, v -> cfg.prismEdge = v));
+
+        r.add(header("O que aparece"));
+        r.add(toggle("Data", () -> cfg.showDate, v -> cfg.showDate = v));
+        r.add(toggle("Clima", () -> cfg.showWeather, v -> cfg.showWeather = v));
+        r.add(toggle("Previsão", () -> cfg.showForecast, v -> cfg.showForecast = v));
+        r.add(choice("Tipo de previsão", new String[] { "Próximas horas", "Próximos dias" },
+                () -> idx(cfg.forecastMode, "HOURS", "DAYS"), i -> cfg.forecastMode = i == 0 ? "HOURS" : "DAYS"));
+        r.add(toggle("Tocando agora", () -> cfg.showNowPlaying, v -> { cfg.showNowPlaying = v; NowPlayingGate.apply(this, v); }));
+        r.add(toggle("Ícones de Wi-Fi e Bluetooth", () -> cfg.showStatus, v -> cfg.showStatus = v));
+        r.add(toggle("Memória livre", () -> cfg.showRam, v -> cfg.showRam = v));
+
+        r.add(header("Dock"));
+        r.add(action("Apps da dock", this::dockSummary, this::showDockApps));
+        r.add(choice("Posição", new String[] { "Embaixo", "No meio" }, () -> idx(cfg.dockPos, "BOTTOM", "MIDDLE"),
+                i -> cfg.dockPos = i == 0 ? "BOTTOM" : "MIDDLE"));
+        r.add(choice("Tamanho dos cartões", steps(0.8f, 1.3f, 0.1f), () -> Math.round((cfg.cardSize - 0.8f) * 10),
+                i -> cfg.cardSize = 0.8f + i * 0.1f));
+        r.add(choice("Estilo dos cartões", new String[] { "Cores da marca", "Branco com ícone" },
+                () -> idx(cfg.cardStyle, "BANNER", "WHITE"), i -> cfg.cardStyle = i == 0 ? "BANNER" : "WHITE"));
+
+        r.add(header("Fundo e tema"));
+        r.add(choice("Tema", new String[] { "Automático", "Claro", "Escuro" },
+                () -> cfg.themeMode == ThemeMode.LIGHT ? 1 : cfg.themeMode == ThemeMode.DARK ? 2 : 0,
+                i -> cfg.themeMode = i == 1 ? ThemeMode.LIGHT : i == 2 ? ThemeMode.DARK : ThemeMode.AUTO));
+        r.add(choice("Fundo de dia", WALL_NAMES, () -> wallIdx(cfg.wallDay), i -> cfg.wallDay = Wallpaper.ALL[i]));
+        r.add(choice("Fundo de noite", WALL_NAMES, () -> wallIdx(cfg.wallNight), i -> cfg.wallNight = Wallpaper.ALL[i]));
+
+        r.add(header("Movimento e som"));
+        r.add(toggle("Animações", () -> cfg.animations, v -> cfg.animations = v));
+        r.add(toggle("Sons de clique", () -> cfg.sounds, v -> cfg.sounds = v));
+
+        r.add(header("Clima"));
+        r.add(action("Cidade", () -> cfg.city, this::askCity));
+
+        r.add(header("Sistema"));
+        r.add(choice("Fonte", new String[] { "Inter", "Personalizada" }, () -> idx(cfg.font, "INTER", "CUSTOM"),
+                i -> cfg.font = i == 0 ? "INTER" : "CUSTOM"));
+        r.add(toggle("Abrir a Prisma ao ligar", () -> cfg.bootToHome, v -> cfg.bootToHome = v));
+
+        r.add(header("Protetor de tela"));
+        r.add(toggle("Relógio", () -> cfg.dreamClock, v -> cfg.dreamClock = v));
+        r.add(toggle("Fundo mudando de cor", () -> cfg.dreamColors, v -> cfg.dreamColors = v));
+        r.add(toggle("Clima", () -> cfg.dreamWeather, v -> cfg.dreamWeather = v));
+        r.add(toggle("Escurecer de madrugada", () -> cfg.dreamNightDim, v -> cfg.dreamNightDim = v));
+
+        r.add(header("Sobre"));
+        r.add(action("Prisma", () -> versionName(), null));
+        r.add(action("Dados de clima", () -> "Open-Meteo.com (CC BY 4.0)", null));
+        r.add(action("Fonte", () -> "Inter, de Rasmus Andersson (SIL OFL)", null));
+        r.add(action("Inspirado em", () -> "Free My TV e Glass TV (MIT)", null));
+        view.setRows("Ajustes da Prisma", r);
+    }
+
+    private String versionName() {
+        try { return "Versão " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return ""; }
+    }
+
+    // ------------------------------------------------------------------ apps da dock
+
+    private String dockSummary() {
+        DockModel d = DockModel.decode(cfg.dock);
+        return d.visible().size() + " na dock";
+    }
+
+    private void showDockApps() {
+        inSub = true;
+        PackageManager pm = getPackageManager();
+        TreeMap<String, String> apps = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String cat : new String[] { Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER }) {
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(cat), 0)) {
+                String p = ri.activityInfo.packageName;
+                if (!p.equals(getPackageName())) apps.put(ri.loadLabel(pm).toString() + " ", p);
+            }
+        }
+        DockModel d = DockModel.decode(cfg.dock);
+        List<Row> r = new ArrayList<>();
+        r.add(header("OK muda: na dock · fora · escondido. ← → mudam a ordem."));
+        Set<String> seen = new HashSet<>();
+        for (java.util.Map.Entry<String, String> e : apps.entrySet()) {
+            String pkg = e.getValue();
+            if (!seen.add(pkg)) continue;
+            String label = e.getKey().trim();
+            r.add(new Row(label, false, null, null, null, () -> {
+                DockModel m = DockModel.decode(cfg.dock);
+                if (m.isHidden(pkg)) m.unhide(pkg);
+                else if (m.contains(pkg)) m.hide(pkg);
+                else m.add(pkg);
+                cfg.dock = m.encode();
+                save();
+            }, () -> {
+                DockModel m = DockModel.decode(cfg.dock);
+                if (m.isHidden(pkg)) return "Escondido";
+                int pos = m.visible().indexOf(pkg);
+                return pos >= 0 ? "Na dock · #" + (pos + 1) : "Fora";
+            }));
+            rowPkg.put(r.get(r.size() - 1), pkg);
+        }
+        view.setRows("Apps da dock", r);
+    }
+
+    private final java.util.Map<Row, String> rowPkg = new java.util.HashMap<>();
+
+    /** ← → numa linha de app da dock: muda a ordem. */
+    private boolean moveDockApp(Row row, int delta) {
+        String pkg = rowPkg.get(row);
+        if (pkg == null) return false;
+        DockModel m = DockModel.decode(cfg.dock);
+        if (!m.contains(pkg)) return true;
+        if (delta < 0) m.moveLeft(pkg); else m.moveRight(pkg);
+        cfg.dock = m.encode();
+        save();
+        return true;
+    }
+
+    // ------------------------------------------------------------------ cidade
+
+    private void askCity() {
+        EditText in = new EditText(this);
+        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        in.setHint("Digite o nome da cidade");
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Cidade")
+                .setView(in)
+                .setPositiveButton("Buscar", (d, w) -> searchCity(in.getText().toString().trim()))
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void searchCity(String name) {
+        if (name.isEmpty()) return;
+        new Thread(() -> {
+            List<String> labels = new ArrayList<>();
+            List<double[]> coords = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            try {
+                String json = WeatherClient.get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=pt&format=json&name="
+                        + URLEncoder.encode(name, "UTF-8"));
+                JSONArray res = new JSONObject(json).optJSONArray("results");
+                for (int i = 0; res != null && i < res.length(); i++) {
+                    JSONObject o = res.getJSONObject(i);
+                    String n = o.optString("name");
+                    labels.add(n + ", " + o.optString("admin1", "") + ", " + o.optString("country", ""));
+                    coords.add(new double[] { o.getDouble("latitude"), o.getDouble("longitude") });
+                    names.add(n);
+                }
+            } catch (Exception ignored) { }
+            ui.post(() -> {
+                if (labels.isEmpty()) {
+                    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setMessage("Nenhuma cidade encontrada (ou sem internet).").setPositiveButton("OK", null).show();
+                    return;
+                }
+                new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Cidade")
+                        .setItems(labels.toArray(new String[0]), (d, w) -> {
+                            cfg.city = names.get(w);
+                            cfg.lat = coords.get(w)[0];
+                            cfg.lon = coords.get(w)[1];
+                            Prefs.sp(this).edit().remove("weather_at").apply(); // busca o clima novo ao voltar
+                            save();
+                        }).show();
+            });
+        }, "prisma-cidade").start();
+    }
+
+    // ------------------------------------------------------------------ teclas
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
+        Row row = view.focusedRow();
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_BACK:
+                if (inSub) { showMain(); view.focusTitle("Apps da dock"); } else finish();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP: view.move(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: view.move(+1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: {
+                int d = e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                if (row != null && row.labels != null) {
+                    int n = row.labels.length;
+                    row.set.accept(Math.max(0, Math.min(n - 1, row.get.getAsInt() + d)));
+                    if (cfg.sounds) view.playSoundEffect(d < 0 ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
+                } else if (row != null && inSub) {
+                    moveDockApp(row, d);
+                }
+                return true;
+            }
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (e.getRepeatCount() > 0 || row == null) return true;
+                if (cfg.sounds) view.playSoundEffect(SoundEffectConstants.CLICK);
+                if (row.labels != null) row.set.accept((row.get.getAsInt() + 1) % row.labels.length);
+                else if (row.action != null) row.action.run();
+                return true;
+            default:
+                return super.dispatchKeyEvent(e);
+        }
+    }
+
+    // ------------------------------------------------------------------ desenho
+
+    /** Fundo da Prisma + painel de vidro com a lista. */
+    final class SettingsView extends View {
+        private final float dp = getResources().getDisplayMetrics().density;
+        private final Glass glass = new Glass(dp);
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF panel = new RectF(), r = new RectF(), sw = new RectF();
+        private final android.graphics.Typeface tBold = getResources().getFont(R.font.inter_bold);
+        private final android.graphics.Typeface tMedium = getResources().getFont(R.font.inter_medium);
+        private Wallpaper wp;
+        private Bitmap blur;
+        private String title = "";
+        private List<Row> rows = Collections.emptyList();
+        private int focus = 0, first = 0;
+
+        SettingsView(Context c) { super(c); }
+
+        void setRows(String t, List<Row> list) {
+            title = t; rows = list; focus = 0; first = 0;
+            while (focus < rows.size() && rows.get(focus).header) focus++;
+            invalidate();
+        }
+
+        void focusTitle(String t) {
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i).title.equals(t)) { focus = i; break; }
+            invalidate();
+        }
+
+        Row focusedRow() { return focus < rows.size() ? rows.get(focus) : null; }
+
+        void move(int d) {
+            int i = focus + d;
+            while (i >= 0 && i < rows.size() && rows.get(i).header) i += d;
+            if (i < 0 || i >= rows.size()) return;
+            focus = i;
+            if (cfg.sounds) playSoundEffect(d < 0 ? SoundEffectConstants.NAVIGATION_UP : SoundEffectConstants.NAVIGATION_DOWN);
+            invalidate();
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) { wp = null; }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            LocalTime t = LocalTime.now();
+            Theme th = ThemeRule.pick(cfg.themeMode, t.getHour() * 60 + t.getMinute(), null, null);
+            Wallpaper want = th == Theme.DARK ? cfg.wallNight : cfg.wallDay;
+            if (want != wp) {
+                if (blur != null) blur.recycle();
+                wp = want;
+                blur = Wallpapers.blurred(wp, w, h);
+                glass.setBackdrop(blur, w, h, wp.dark, wp.isSolid());
+            }
+            Wallpapers.draw(c, wp, w, h);
+            boolean dark = wp.dark;
+            int ink = dark ? 0xFFFFFFFF : 0xFF121829, soft = dark ? 0x99FFFFFF : 0x8C121829;
+
+            panel.set(40 * dp, 30 * dp, 40 * dp + 540 * dp, h - 30 * dp);
+            glass.draw(c, panel, 24 * dp, 0, 0, cfg.glassStrength * 1.15f);
+            if (cfg.prismEdge) glass.prismEdge(c, panel, 24 * dp);
+
+            float x = panel.left + 24 * dp;
+            text.setTypeface(tBold);
+            text.setTextSize(24 * dp); text.setColor(ink); text.setLetterSpacing(-0.02f);
+            c.drawText(title, x, panel.top + 44 * dp, text);
+            text.setLetterSpacing(0f);
+
+            float top = panel.top + 64 * dp, rowH = 36 * dp;
+            int visible = (int) ((panel.bottom - 16 * dp - top) / rowH);
+            if (focus < first) first = focus;
+            if (focus >= first + visible) first = focus - visible + 1;
+            if (first > 0 && rows.get(first - 1).header && focus - (first - 1) < visible) first--;
+
+            for (int i = first; i < rows.size() && i < first + visible; i++) {
+                Row row = rows.get(i);
+                float y = top + (i - first) * rowH;
+                if (row.header) {
+                    text.setTypeface(tBold);
+                    text.setTextSize(11 * dp); text.setColor(soft);
+                    c.drawText(row.title.toUpperCase(new java.util.Locale("pt", "BR")), x, y + 24 * dp, text);
+                    continue;
+                }
+                boolean f = i == focus;
+                r.set(panel.left + 12 * dp, y + 2 * dp, panel.right - 12 * dp, y + rowH - 2 * dp);
+                if (f) {
+                    fill.setShadowLayer(10 * dp, 0, 4 * dp, 0x33141932);
+                    fill.setColor(0xFFFFFFFF);
+                    c.drawRoundRect(r, 10 * dp, 10 * dp, fill);
+                    fill.clearShadowLayer();
+                }
+                int rowInk = f || !dark ? 0xFF121829 : 0xFFFFFFFF;
+                text.setTypeface(tMedium);
+                text.setTextSize(14 * dp); text.setColor(rowInk);
+                c.drawText(row.title, x, y + rowH / 2 + 5 * dp, text);
+
+                String val = row.labels != null ? row.labels[Math.max(0, Math.min(row.labels.length - 1, row.get.getAsInt()))]
+                        : row.value != null ? row.value.get() : "";
+                if (row.labels != null && row.labels.length == 2 && "Ligado".equals(row.labels[1])) {
+                    // interruptor
+                    boolean on = row.get.getAsInt() == 1;
+                    float sw = 34 * dp, sh = 20 * dp, sx = r.right - 12 * dp - sw, sy = r.centerY() - sh / 2;
+                    fill.setColor(on ? cfg.accent : (f || !dark ? 0x33121829 : 0x33FFFFFF));
+                    this.sw.set(sx, sy, sx + sw, sy + sh); c.drawRoundRect(this.sw, sh / 2, sh / 2, fill);
+                    fill.setColor(0xFFFFFFFF);
+                    c.drawCircle(on ? sx + sw - sh / 2 : sx + sh / 2, sy + sh / 2, sh / 2 - 2.5f * dp, fill);
+                } else if (val != null && !val.isEmpty()) {
+                    text.setColor(f || !dark ? 0x99121829 : 0xB3FFFFFF);
+                    String shown = row.labels != null && f ? "‹  " + val + "  ›" : val;
+                    c.drawText(shown, r.right - 12 * dp - text.measureText(shown), y + rowH / 2 + 5 * dp, text);
+                }
+            }
+        }
+    }
+
+    /** Liga/desliga o serviço de "tocando agora" (Tarefa 9). */
+    static final class NowPlayingGate {
+        static void apply(Context c, boolean on) { }
+    }
+}

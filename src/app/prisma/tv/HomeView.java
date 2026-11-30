@@ -166,7 +166,7 @@ final class HomeView extends View {
         p.setTypeface(clockGlass ? tLight : tHeavy);
         p.setTextSize(size);
         p.setFontFeatureSettings("'tnum' 1");
-        p.setLetterSpacing(clockGlass ? -0.05f : -0.06f);
+        p.setLetterSpacing(clockGlass ? -0.05f : -0.025f);
         float tw = p.measureText(time);
         float baseline = infoBase + 22 * dp + size * 0.73f;
         float x = clockCenter ? (w - tw) / 2 : left - size * 0.035f;

@@ -1,7 +1,13 @@
 # Prisma 🌈
 
-**Uma tela inicial ultra leve para Android TV, no estilo Apple.**
-Relógio gigante de vidro, dock no estilo Apple TV, Central de Controle, tema claro de dia e escuro à noite e tudo personalizável pelo controle remoto.
+**Uma tela inicial leve para Android TV e Google TV, feita para aparelhos com pouca memória.**
+
+A Prisma troca a tela de fábrica, cheia de propaganda, recomendações e fileiras de conteúdo, por uma tela limpa. Ela tem três partes:
+- **Hora e clima em destaque**, com a previsão das próximas horas.
+- **Os seus apps** numa barra embaixo, só os que você escolher.
+- **Uma Central de Controle** para Wi-Fi, Bluetooth, som, imagem e entradas HDMI, sem sair da tela inicial.
+
+De dia ela é clara e à noite escura, sozinha. Tudo se ajusta pelo controle remoto, sem PC.
 
 ![Início, tema claro, relógio de vidro](docs/fotos/inicio-claro.png)
 
@@ -31,9 +37,13 @@ As telas iniciais que vêm nas TVs Android são pesadas, cheias de propaganda e 
 
 ## O que vem na Prisma
 
-- **Relógio gigante** em dois estilos: vidro fino com borda arco-íris, ou sólido e grosso; tamanho, 12/24 h, segundos, à esquerda ou no centro.
+- **Relógio gigante**, para ler do sofá, em dois estilos:
+  - **vidro fino:** números vazados com um reflexo colorido;
+  - **sólido e grosso.**
+
+  Dá para escolher o tamanho, 12 ou 24 h, os segundos e a posição (à esquerda ou no centro).
 - **Data, clima e previsão** (Open-Meteo, sem chave), ícones de Wi-Fi e Bluetooth, memória livre. Cada item liga e desliga.
-- **Dock de vidro** com os banners das marcas, foco no estilo Apple TV, ordem e apps escondidos pelos ajustes.
+- **Barra de apps** com o banner de cada um, nas cores da marca. O app em foco cresce e ganha brilho. Segurando OK, dá para mover, tirar ou esconder.
 - **Central de Controle** com Wi-Fi, Bluetooth, som, tela, entradas HDMI (TVs), data e hora, armazenamento, todos os ajustes e **"Tela antiga"**.
 - **Tema automático** pelo nascer e pôr do sol, com fundos Prisma claro e escuro, preto, branco e azul escuro.
 - **Abre sozinha ao ligar a TV** e tem **protetor de tela** personalizável.
@@ -104,12 +114,12 @@ Depois, em **Ajustes da Prisma > Fonte**, escolha **Personalizada**. A fonte fic
 
 ## Próximas fases
 
-- **Fase 2:** [prisma-otimizador](https://github.com/lora-dev-2/prisma-otimizador), um otimizador universal pelo PC.
+- **Fase 2 (pronta):** [prisma-otimizador](https://github.com/lora-dev-2/prisma-otimizador). Você conversa com o Claude e ele desliga os apps de fábrica que só gastam memória, com segurança e com desfazer.
 - **Fase 3:** **Prisma Max**, com acesso total: otimizar pela própria TV, timer de desligar e troca do Início sem PC.
 
 ## Créditos
 
 Veja [NOTICE](NOTICE). Referências: [Free My TV](https://github.com/simbasjungles/free-my-tv) (MIT) e [Glass TV](https://github.com/cocombee/glass-tv) (MIT); fonte [Inter](https://rsms.me/inter/) (SIL OFL 1.1); dados de clima [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
-A Prisma não usa fontes, imagens nem marcas da Apple e não tem relação com a Apple.
+Todo o visual da Prisma é desenhado em código por ela mesma: fundos, ícones e efeitos. Ela não usa fontes, imagens nem marcas de outras empresas.
 
 Licença: [MIT](LICENSE).
